@@ -181,4 +181,36 @@ class KaydirmaTakipcisiTest {
         val s = KaydirmaTakipcisi.karsilastir(profil(b1), profil(b2), emptyList(), -70)
         assertEquals(Tur.KUCUK_DEGISIM, s.tur)
     }
+
+    @Test fun cevresiDegisenKutuBayatDigerleriYerinde() {
+        // İki kutu (güvenli pencere = siyah). Sadece alttakinin çevresindeki yazı değişiyor.
+        val ustKutu = Bolge(100, 500, 900, 600)
+        val altKutu = Bolge(100, 1600, 900, 1700)
+        val b1 = ekran(sayfa, 1000, baslik)
+        val b2 = ekran(sayfa, 1000, baslik)
+        val baska = sayfa(55, 3000)
+        for (y in 1450 until 1850) for (x in 0 until w) { // alt kutunun çevresi başka içerik oldu
+            val v = baska[y][x].toByte()
+            val i = (y * w + x) * 4
+            b2.put(i, v); b2.put(i + 1, v); b2.put(i + 2, v)
+        }
+        kutulariCiz(b1, listOf(ustKutu, altKutu))
+        kutulariCiz(b2, listOf(ustKutu, altKutu))
+        val s = KaydirmaTakipcisi.karsilastir(profil(b1), profil(b2), listOf(ustKutu, altKutu))
+        assertEquals(Tur.KUCUK_DEGISIM, s.tur)
+        assertFalse("üst kutu geçerli kalmalı", s.bayat[0])
+        assertTrue("alt kutu bayatlamalı", s.bayat[1])
+    }
+
+    @Test fun kayarkenKutularBayatSayilmaz() {
+        val kutu = Bolge(100, 1200, 900, 1300)
+        val b1 = ekran(sayfa, 1000, baslik)
+        val b2 = ekran(sayfa, 1080, baslik)
+        kutulariCiz(b1, listOf(kutu))
+        kutulariCiz(b2, listOf(kutu.kaydir(-80)))
+        val s = KaydirmaTakipcisi.karsilastir(profil(b1), profil(b2), listOf(kutu))
+        assertEquals(Tur.KAYDI, s.tur)
+        assertFalse(s.bayat[0])
+        assertTrue(s.hareketli[0])
+    }
 }

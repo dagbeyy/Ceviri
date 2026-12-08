@@ -28,7 +28,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val IZIN_EKRAN = 10
-        val ARALIKLAR = listOf("Hızlı (0.5 sn)" to 500L, "Normal (1 sn)" to 1000L, "Pil dostu (2 sn)" to 2000L)
+        val ARALIKLAR = listOf("Hızlı (0.3 sn)" to 300L, "Normal (0.6 sn)" to 600L, "Pil dostu (1.5 sn)" to 1500L)
     }
 
     private lateinit var kaynakSecici: Spinner
@@ -76,7 +76,7 @@ class MainActivity : Activity() {
 
         kok.addView(baslik("Tarama hızı"))
         aralikSecici = secici(ARALIKLAR.map { it.first })
-        aralikSecici.setSelection(ARALIKLAR.indexOfFirst { it.second == prefs.getLong("aralik", 1000L) }.coerceAtLeast(0))
+        aralikSecici.setSelection(ARALIKLAR.indexOfFirst { it.second == prefs.getLong("aralik_ms", 600L) }.coerceAtLeast(0))
         kok.addView(aralikSecici)
 
         baslatButonu = Button(this).apply {
@@ -140,7 +140,7 @@ class MainActivity : Activity() {
         prefs.edit()
             .putString("kaynak", kaynak.kod)
             .putString("hedef", hedef.kod)
-            .putLong("aralik", ARALIKLAR[aralikSecici.selectedItemPosition].second)
+            .putLong("aralik_ms", ARALIKLAR[aralikSecici.selectedItemPosition].second)
             .apply()
 
         // 1) Diğer uygulamaların üstünde gösterme izni

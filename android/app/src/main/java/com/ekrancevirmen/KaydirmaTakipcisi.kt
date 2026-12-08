@@ -44,7 +44,14 @@ object KaydirmaTakipcisi {
         BILINMIYOR,
     }
 
-    class Sonuc(val tur: Tur, val dy: Int, val hareketli: BooleanArray)
+    /**
+     * @param hareketli her kutu kaydı mı (sayfa içeriği) yoksa yerinde mi kaldı (sabit başlık/menü)
+     * @param bayat her kutu için: çevresindeki yazı değişti, çeviri artık geçersiz → hemen kaldır
+     */
+    class Sonuc(val tur: Tur, val dy: Int, val hareketli: BooleanArray, val bayat: BooleanArray)
+
+    /** Kutunun çevresi bu orandan fazla değiştiyse çevirisi bayatlamıştır. */
+    private const val BAYAT_ORAN = 0.12
 
     fun profilCikar(
         tampon: ByteBuffer, w: Int, h: Int, satirAdim: Int, pikselAdim: Int, maske: List<Bolge>,
@@ -131,13 +138,26 @@ object KaydirmaTakipcisi {
      */
     fun karsilastir(a: Profil, b: Profil, kutular: List<Bolge>, tahminDy: Int = 0): Sonuc {
         val bos = BooleanArray(kutular.size)
-        if (a.genislik != b.genislik || a.yukseklik != b.yukseklik) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos)
+        val hepsi = BooleanArray(kutular.size) { true }
+        if (a.genislik != b.genislik || a.yukseklik != b.yukseklik) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos, hepsi)
         val h = b.yukseklik
+
+        /** Kutunun üstü/altı ve iki yanındaki şerit, verilen kaymayla ne kadar uyuşmuyor? */
+        fun cevreFarki(k: Bolge, dy: Int): Skor {
+            val y0 = (minOf(k.ust, k.ust + dy) - 32).coerceAtLeast(0)
+            val y1 = (maxOf(k.alt, k.alt + dy) + 32).coerceAtMost(h)
+            return skor(a, b, dy, y0, y1, 1)
+        }
+        /** Yerinde kalan kutular için: çevresi değişti mi? */
+        fun yerindeBayat() = BooleanArray(kutular.size) { i ->
+            val s = cevreFarki(kutular[i], 0)
+            s.n >= 20 && s.farkliOran > BAYAT_ORAN
+        }
 
         val s0 = skor(a, b, 0, 0, h, 1)
         // Karşılaştırılabilecek hücre çok azsa tahmin yürütme
-        if (s0.n < h * SUTUN / 20) return Sonuc(Tur.BILINMIYOR, 0, bos)
-        if (s0.farkliOran < 0.003) return Sonuc(Tur.AYNI, 0, bos)
+        if (s0.n < h * SUTUN / 20) return Sonuc(Tur.BILINMIYOR, 0, bos, hepsi)
+        if (s0.farkliOran < 0.003) return Sonuc(Tur.AYNI, 0, bos, bos)
 
         // Sadece DEĞİŞEN satırlara bak: sabit başlık/menü her zaman "kayma yok" der ve
         // sayfanın büyük kısmı kutularla kaplıyken kaymayı bastırır.
@@ -188,22 +208,26 @@ object KaydirmaTakipcisi {
 
         // Kayma yoksa ya da kaymış hali belirgin şekilde daha iyi eşleşmiyorsa: yerinde değişim
         if (degisenSayi == 0 || dy == 0 || iyi.n < minN || iyi.fark >= sd0.fark * 0.5) {
-            return Sonuc(if (s0.farkliOran > 0.25) Tur.SAHNE_DEGISTI else Tur.KUCUK_DEGISIM, 0, bos)
+            return if (s0.farkliOran > 0.25) Sonuc(Tur.SAHNE_DEGISTI, 0, bos, hepsi)
+            else Sonuc(Tur.KUCUK_DEGISIM, 0, bos, yerindeBayat())
         }
         // Kayan sayfada bile kutu kenarları vb. biraz uyuşmazlık yaratır; gerçekten başka sayfaysa çok daha fazla
         if (iyi.farkliOran > 0.3) {
-            return Sonuc(if (s0.farkliOran > 0.25) Tur.SAHNE_DEGISTI else Tur.KUCUK_DEGISIM, 0, bos)
+            return if (s0.farkliOran > 0.25) Sonuc(Tur.SAHNE_DEGISTI, 0, bos, hepsi)
+            else Sonuc(Tur.KUCUK_DEGISIM, 0, bos, yerindeBayat())
         }
 
         // 3) Her kutu için: çevresi kayarak mı yoksa yerinde durarak mı daha iyi eşleşiyor?
-        val hareketli = BooleanArray(kutular.size) { i ->
-            val k = kutular[i]
-            val y0 = (minOf(k.ust, k.ust + dy) - 24).coerceAtLeast(0)
-            val y1 = (maxOf(k.alt, k.alt + dy) + 24).coerceAtMost(h)
-            val sk = skor(a, b, dy, y0, y1, 1)
-            val ss = skor(a, b, 0, y0, y1, 1)
-            if (sk.n < 20 || ss.n < 20) true else sk.fark <= ss.fark
+        //    İkisi de uyuşmuyorsa kutunun altındaki içerik değişmiş: bayat.
+        val hareketli = BooleanArray(kutular.size)
+        val bayat = BooleanArray(kutular.size)
+        for (i in kutular.indices) {
+            val sk = cevreFarki(kutular[i], dy)
+            val ss = cevreFarki(kutular[i], 0)
+            if (sk.n < 20 || ss.n < 20) { hareketli[i] = true; continue }
+            hareketli[i] = sk.fark <= ss.fark
+            bayat[i] = minOf(sk.farkliOran, ss.farkliOran) > 0.25
         }
-        return Sonuc(Tur.KAYDI, dy, hareketli)
+        return Sonuc(Tur.KAYDI, dy, hareketli, bayat)
     }
 }

@@ -68,10 +68,10 @@ class CeviriServisi : Service() {
         /** Ekran görüntüsü en fazla bu genişlikte alınır (hız ve pil için). */
         private const val YAKALAMA_GENISLIK = 720
         /** İki kaydırma ölçümü arasında en az bu kadar süre (saniyede ~40 ölçüm). */
-        private const val TAKIP_ARALIK_MS = 25L
+        private const val TAKIP_ARALIK_MS = 12L
 
         /** Kaydırma bittikten sonra bu kadar sakin kalırsa yeni yazılar taranır. */
-        private const val SAKIN_MS = 250L
+        private const val SAKIN_MS = 150L
 
         @Volatile var calisiyor = false
             private set
@@ -200,7 +200,7 @@ class CeviriServisi : Service() {
         val prefs = getSharedPreferences("ayarlar", MODE_PRIVATE)
         val kaynak = Diller.kaynak(prefs.getString("kaynak", null))
         val hedef = Diller.hedef(prefs.getString("hedef", null))
-        aralikMs = prefs.getLong("aralik", 1000L)
+        aralikMs = prefs.getLong("aralik_ms", 600L)
 
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
@@ -332,7 +332,10 @@ class CeviriServisi : Service() {
         sonDy = if (s.tur == Tur.KAYDI) s.dy else 0
         when (s.tur) {
             Tur.AYNI -> Unit
-            Tur.KUCUK_DEGISIM -> if (kirli == 0) kirli = 1
+            Tur.KUCUK_DEGISIM -> {
+                if (kirli == 0) kirli = 1
+                bayatlariSil(s.bayat, simdi)
+            }
             Tur.KAYDI -> {
                 hareketSayaci++
                 sonHareket = simdi
@@ -352,6 +355,7 @@ class CeviriServisi : Service() {
                 val hareketli = s.hareketli
                 val dy = (s.dy * olcek).toInt()
                 ana.post { katman.konumlariGuncelle(n, kopya, hareketli, dy, simdi) }
+                bayatlariSil(s.bayat, simdi)
             }
             Tur.SAHNE_DEGISTI, Tur.BILINMIYOR -> {
                 hareketSayaci++
@@ -360,6 +364,31 @@ class CeviriServisi : Service() {
                 kutulariTemizle()
             }
         }
+    }
+
+    /**
+     * `arka` thread'i. Çevresindeki yazı değişen kutuları HEMEN kaldır (yeni tarama beklenmez),
+     * ve yeni yazıları çevirmek için hızlı bir tarama iste.
+     */
+    private fun bayatlariSil(bayat: BooleanArray, simdi: Long) {
+        if (bayat.size != aktif.size || bayat.none { it }) return
+        val bitis = simdi + 600
+        val kalan = ArrayList<Bolge>()
+        val kalanRenk = ArrayList<Int>()
+        for (i in aktif.indices) {
+            if (bayat[i]) eskiMaskeler += aktif[i].genislet(12) to bitis
+            else { kalan += aktif[i]; kalanRenk += aktifRenk[i] }
+        }
+        aktif.clear(); aktif += kalan
+        aktifRenk.clear(); aktifRenk += kalanRenk
+        val eski = nesil
+        nesil++
+        val yeni = nesil
+        val sil = bayat.copyOf()
+        ana.post { katman.kutulariSil(eski, yeni, sil) }
+        hareketSayaci++   // yoldaki tarama sonuçları artık eski
+        kirli = 2
+        sonHareket = simdi
     }
 
     /** `arka` thread'i. */
@@ -544,15 +573,26 @@ class CeviriServisi : Service() {
             val sonuc = Tasks.await(tanimayici.process(InputImage.fromBitmap(bmp, 0)), 10, TimeUnit.SECONDS)
             val balonA = balonAlani
             val balonR = Rect(balonA.sol, balonA.ust, balonA.sag, balonA.alt)
+            // Önce bütün blokları topla, önbellekte olmayanların hepsini AYNI ANDA çeviriye gönder
+            class Aday(val alan: Rect, val metin: String, val satir: Int)
+            val adaylar = ArrayList<Aday>()
             for (blok in sonuc.textBlocks) {
                 val alan = blok.boundingBox ?: continue
                 if (Rect.intersects(alan, balonR)) continue
                 val metin = blok.lines.joinToString(satirAyirici) { it.text }.trim()
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
+                adaylar += Aday(alan, metin, blok.lines.size)
+            }
+            val gorevler = adaylar.associate { a ->
+                a.metin to (if (onbellek.get(a.metin) == null) cevirmen.translate(a.metin) else null)
+            }
 
+            for (aday in adaylar) {
+                val alan = aday.alan
+                val metin = aday.metin
                 val ceviri = onbellek.get(metin) ?: try {
-                    Tasks.await(cevirmen.translate(metin), 5, TimeUnit.SECONDS)
-                        .also { onbellek.put(metin, it) }
+                    gorevler[metin]?.let { Tasks.await(it, 5, TimeUnit.SECONDS) }
+                        ?.also { onbellek.put(metin, it) }
                 } catch (e: Exception) {
                     Log.w(TAG, "Çeviri hatası", e); null
                 } ?: continue
@@ -568,7 +608,7 @@ class CeviriServisi : Service() {
                     metin = ceviri,
                     arkaRenk = arkaRenk,
                     yaziRenk = if (parlaklik(arkaRenk) > 150) Color.rgb(20, 20, 20) else Color.WHITE,
-                    satirSayisi = blok.lines.size,
+                    satirSayisi = aday.satir,
                 )
             }
         } catch (e: Exception) {
