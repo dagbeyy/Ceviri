@@ -11,8 +11,10 @@ android {
         applicationId = "com.ekrancevirmen"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // GitHub her derlemede sürüm numarasını artırır, güncellemeler sorunsuz kurulur
+        val surumNo = (project.findProperty("surumNo") as String?)?.toIntOrNull() ?: 1
+        versionCode = surumNo
+        versionName = "1.$surumNo"
         // Sadece telefon işlemcileri: APK boyutunu küçültür
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
