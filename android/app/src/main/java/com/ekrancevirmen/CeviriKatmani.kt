@@ -6,12 +6,16 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.SystemClock
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Çeviri kutularını ekrana koyar. Her kutu KENDİ küçük penceresidir:
@@ -35,7 +39,11 @@ class CeviriKatmani(
     )
 
     private companion object {
-        const val EN_FAZLA_KUTU = 40
+        const val EN_FAZLA_KUTU = 30
+        /** Ekran görüntüsü alma + işleme + çizim gecikmesi: kutular bu kadar ileriye tahmin edilir. */
+        const val GECIKME_MS = 28f
+        /** Bu kadar süre yeni ölçüm gelmezse kaydırma durmuş sayılır. */
+        const val DURMA_MS = 70L
     }
 
     private val d = context.resources.displayMetrics.density
@@ -48,6 +56,13 @@ class CeviriKatmani(
     private var duzeltX = 0
     private var duzeltY = 0
     private var kalibreEdildi = false
+
+    // Akıcı hareket: ölçümler arasında kutular her ekran karesinde hıza göre ilerletilir
+    private val koreograf = Choreographer.getInstance()
+    private var hiz = 0f            // px / ms (dikey)
+    private var olcumZamani = 0L
+    private var animasyonVar = false
+    private val kareGeri = Choreographer.FrameCallback { kareCiz() }
 
     fun icerikVar() = gorunumler.isNotEmpty()
 
@@ -68,18 +83,46 @@ class CeviriKatmani(
         for ((i, k) in secilen) ekle(i, k)
     }
 
-    /** Kaydırma sırasında kutuları yeni yerlerine taşı. */
-    fun konumlariGuncelle(nesil: Int, alanlar: List<Bolge>) {
+    /**
+     * Kaydırma ölçüldü: kutuların ölçülen yerleri, hangilerinin kaydığı, bu ölçümdeki kayma
+     * ve ölçüm zamanı. Kutular bir sonraki ölçüme kadar hıza göre tahminle ilerletilir.
+     */
+    fun konumlariGuncelle(nesil: Int, alanlar: List<Bolge>, hareketli: BooleanArray, dy: Int, zaman: Long) {
         if (nesil != this.nesil) return
+        val gecen = zaman - olcumZamani
+        val anlik = if (olcumZamani == 0L || gecen > 150) 0f else dy / gecen.coerceAtLeast(8).toFloat()
+        hiz = if (hiz == 0f || anlik == 0f) anlik else hiz * 0.4f + anlik * 0.6f
+        olcumZamani = zaman
         for (g in gorunumler) {
             val i = g.sira
             if (i < 0 || i >= alanlar.size) continue
-            val yeni = alanlar[i]
-            if (yeni != g.alan) {
-                g.alan = yeni
-                yerlestir(g)
-            }
+            g.alan = alanlar[i]
+            g.hareketli = hareketli.getOrElse(i) { true }
         }
+        konumla()
+        if (!animasyonVar && hiz != 0f) {
+            animasyonVar = true
+            koreograf.postFrameCallback(kareGeri)
+        }
+    }
+
+    /** Choreographer: her ekran karesinde bir kez. */
+    private fun kareCiz() {
+        konumla()
+        if (hiz != 0f) {
+            koreograf.postFrameCallback(kareGeri)
+        } else {
+            animasyonVar = false
+        }
+    }
+
+    /** Ölçülen yer + hız × geçen süre. */
+    private fun konumla() {
+        val gecen = SystemClock.uptimeMillis() - olcumZamani
+        if (gecen > DURMA_MS) hiz = 0f // kaydırma durdu: tahmin yok, ölçülen yere otur
+        val sinir = abs(hiz) * 100f
+        val tahmin = (hiz * (gecen + GECIKME_MS)).coerceIn(-sinir, sinir).roundToInt()
+        for (g in gorunumler) yerlestir(g, if (g.hareketli) tahmin else 0)
     }
 
     fun kaldir() = temizle()
@@ -91,6 +134,9 @@ class CeviriKatmani(
     private fun temizle() {
         for (g in gorunumler) runCatching { wm.removeView(g) }
         gorunumler.clear()
+        hiz = 0f
+        olcumZamani = 0L
+        if (animasyonVar) { koreograf.removeFrameCallback(kareGeri); animasyonVar = false }
     }
 
     private fun ekle(sira: Int, k: Kutu) {
@@ -124,13 +170,17 @@ class CeviriKatmani(
         if (!kalibreEdildi) kalibreEt(g)
     }
 
-    private fun konumHesapla(g: KutuGorunumu) {
+    private fun konumHesapla(g: KutuGorunumu, ekY: Int = 0) {
         g.params.x = g.alan.sol - pay + duzeltX
-        g.params.y = g.alan.ust - pay + duzeltY
+        g.params.y = g.alan.ust - pay + duzeltY + ekY
     }
 
-    private fun yerlestir(g: KutuGorunumu) {
-        konumHesapla(g)
+    /** Sadece yer gerçekten değiştiyse pencereyi taşı (gereksiz pencere işlemi yapma). */
+    private fun yerlestir(g: KutuGorunumu, ekY: Int = 0) {
+        val eskiX = g.params.x
+        val eskiY = g.params.y
+        konumHesapla(g, ekY)
+        if (g.params.x == eskiX && g.params.y == eskiY) return
         runCatching { wm.updateViewLayout(g, g.params) }
     }
 
@@ -148,7 +198,7 @@ class CeviriKatmani(
             if (dx != 0 || dy != 0) {
                 duzeltX += dx
                 duzeltY += dy
-                for (h in gorunumler) yerlestir(h)
+                for (h in gorunumler) { h.params.x = Int.MIN_VALUE; yerlestir(h) }
             }
         }
     }
@@ -156,6 +206,7 @@ class CeviriKatmani(
     @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
     private inner class KutuGorunumu(val sira: Int, k: Kutu) : View(context) {
         var alan: Bolge = k.alan
+        var hareketli = true
         lateinit var params: WindowManager.LayoutParams
         private val duzen: StaticLayout
         private val boya = Paint().apply { color = k.arkaRenk }

@@ -119,4 +119,48 @@ class KaydirmaTakipcisiTest {
         val s = KaydirmaTakipcisi.karsilastir(profil(b1), profil(b2), emptyList())
         assertEquals(Tur.KUCUK_DEGISIM, s.tur)
     }
+
+    /** Kutuları (opak çeviri kutuları) verilen yerlere boyar. */
+    private fun kutulariCiz(b: ByteBuffer, kutular: List<Bolge>) {
+        for (k in kutular) for (y in maxOf(0, k.ust) until minOf(h, k.alt)) for (x in maxOf(0, k.sol) until minOf(w, k.sag)) {
+            val v = (if ((x / 9 + y / 14) % 3 == 0) 30 else 250).toByte() // kutu içi "çeviri yazısı"
+            val i = (y * w + x) * 4
+            b.put(i, v); b.put(i + 1, v); b.put(i + 2, v)
+        }
+    }
+
+    @Test fun yogunKutularlaHizliKaydirmaTakipEdilir() {
+        // Ekranın büyük kısmını kaplayan, yazı satırlarının üstünde duran kutular
+        val kutular = (0 until 18).map { i -> Bolge(40, ust + 40 + i * 110, 1000, ust + 40 + i * 110 + 80) }
+            .filter { it.alt < h - alt }
+        var kayma = 1000
+        var oncekiDy = 0
+        var oncekiProfil: Profil? = null
+        var aktif = kutular
+        for (adim in 0 until 6) {
+            val dy = 70 // her karede 70 px yukarı
+            val ekran = ekran(sayfa, kayma, baslik)
+            // Kutular yazının 15 px gerisinde çiziliyor (tahmin tam tutmadı)
+            kutulariCiz(ekran, aktif.map { it.kaydir(if (adim == 0) 0 else 15) })
+            val pay = 8 + kotlin.math.abs(oncekiDy)
+            val p = profil(ekran, aktif.map { it.genisletDikey(8, pay) })
+            val o = oncekiProfil
+            if (o != null) {
+                val s = KaydirmaTakipcisi.karsilastir(o, p, aktif)
+                assertEquals("adım $adim", Tur.KAYDI, s.tur)
+                assertEquals("adım $adim", -dy, s.dy)
+                aktif = aktif.mapIndexed { i, k -> if (s.hareketli[i]) k.kaydir(s.dy) else k }
+                oncekiDy = s.dy
+            }
+            oncekiProfil = p
+            kayma += dy
+        }
+    }
+
+    @Test fun herSeyMaskeliyseBilinmiyor() {
+        val tam = listOf(Bolge(0, 0, w, h))
+        val a = profil(ekran(sayfa, 1000, baslik), tam)
+        val b = profil(ekran(sayfa, 1100, baslik), tam)
+        assertEquals(Tur.BILINMIYOR, KaydirmaTakipcisi.karsilastir(a, b, emptyList()).tur)
+    }
 }

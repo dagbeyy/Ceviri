@@ -257,10 +257,11 @@ class CeviriServisi : Service() {
         eskiMaskeler.removeAll { it.second < simdi }
 
         // Kendi kutularımızın üstünü maskele ki onların değişimi "ekran değişti" sayılmasın.
-        // Ekrana çizim birkaç kare gecikebildiği için kaydırma hızıyla orantılı pay bırak.
-        val pay = 12 + 3 * abs(sonDy)
+        // Kutular hız tahminiyle yazıyla aynı yerde çizildiği için küçük bir pay yeterli.
+        // (Pay büyük olursa hızlı kaydırmada tüm ekran maskelenir ve takip kopar.)
+        val pay = 8 + abs(sonDy)
         val maske = ArrayList<Bolge>(aktif.size + eskiMaskeler.size + 1)
-        for (k in aktif) maske += k.genisletDikey(12, pay)
+        for (k in aktif) maske += k.genisletDikey(8, pay)
         for (m in eskiMaskeler) maske += m.first
         maske += balonAlani.genislet(16)
 
@@ -284,9 +285,11 @@ class CeviriServisi : Service() {
                 for (i in aktif.indices) if (s.hareketli[i]) aktif[i] = aktif[i].kaydir(s.dy)
                 val n = nesil
                 val kopya = ArrayList(aktif)
-                ana.post { katman.konumlariGuncelle(n, kopya) }
+                val hareketli = s.hareketli
+                val dy = s.dy
+                ana.post { katman.konumlariGuncelle(n, kopya, hareketli, dy, simdi) }
             }
-            Tur.SAHNE_DEGISTI -> {
+            Tur.SAHNE_DEGISTI, Tur.BILINMIYOR -> {
                 hareketSayaci++
                 sonHareket = simdi
                 kirli = 2

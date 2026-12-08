@@ -35,6 +35,8 @@ object KaydirmaTakipcisi {
         KAYDI,
         /** Bambaşka bir ekran: kutular silinir, yeniden taranır. */
         SAHNE_DEGISTI,
+        /** Ekranın neredeyse tamamı kutularla kaplı, ölçülemedi: güvenli taraf, yeniden tara. */
+        BILINMIYOR,
     }
 
     class Sonuc(val tur: Tur, val dy: Int, val hareketli: BooleanArray)
@@ -112,7 +114,9 @@ object KaydirmaTakipcisi {
         val h = b.yukseklik
 
         val s0 = skor(a, b, 0, 0, h, 1)
-        if (s0.n == 0 || s0.farkliOran < 0.003) return Sonuc(Tur.AYNI, 0, bos)
+        // Karşılaştırılabilecek hücre çok azsa tahmin yürütme
+        if (s0.n < h * SUTUN / 20) return Sonuc(Tur.BILINMIYOR, 0, bos)
+        if (s0.farkliOran < 0.003) return Sonuc(Tur.AYNI, 0, bos)
 
         // 1) Kaba arama: 4 piksel adımla, satır atlayarak (hızlı)
         val maxD = h / 3
@@ -138,7 +142,8 @@ object KaydirmaTakipcisi {
         if (dy == 0 || iyi.fark >= s0.fark * 0.7) {
             return Sonuc(if (s0.farkliOran > 0.25) Tur.SAHNE_DEGISTI else Tur.KUCUK_DEGISIM, 0, bos)
         }
-        if (iyi.farkliOran > 0.15) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos)
+        // Kayan sayfada bile kutu kenarları vb. biraz uyuşmazlık yaratır; gerçekten başka sayfaysa çok daha fazla
+        if (iyi.farkliOran > 0.3) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos)
 
         // 3) Her kutu için: çevresi kayarak mı yoksa yerinde durarak mı daha iyi eşleşiyor?
         val hareketli = BooleanArray(kutular.size) { i ->
