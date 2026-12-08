@@ -43,6 +43,15 @@ class YazimDuzelticiTest {
         assertEquals(s, d.duzelt(s))
     }
 
+    @Test fun oVeDKarisikligi() {
+        assertEquals("KID IN FRONT OF YOU", d.duzelt("KIO IN FRONT OF YOU"))
+    }
+
+    @Test fun kisaKelimedeGercekHarfDegismez() {
+        assertEquals("FUCK", d.duzelt("FUCK"))
+        assertEquals("FLUX", d.duzelt("FLUX"))
+    }
+
     @Test fun buyukKucukHarfKorunur() {
         assertEquals("This", d.duzelt("Thls"))
         assertEquals("this", d.duzelt("thls"))

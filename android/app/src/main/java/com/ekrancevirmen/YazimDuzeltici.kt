@@ -53,11 +53,11 @@ class YazimDuzeltici private constructor(
         fun kelimelerden(kelimeler: Map<String, Int>) = YazimDuzeltici(HashMap(kelimeler))
 
         /** OCR'ın birbirine karıştırdığı harf çiftleri (küçük harf). */
-        private val KARISAN = setOf(
+        private val KARISAN: Set<String> = listOf(
             "it", "il", "ij", "lt", "jl", "ir", "fi", "ft",
-            "cg", "gq", "oq", "od", "ce", "ec",
+            "cg", "gq", "oq", "od", "ce",
             "uv", "nh", "mn", "rn", "vy", "sz", "bh", "pr", "ao",
-        )
+        ).map { if (it[0] <= it[1]) it else "${it[1]}${it[0]}" }.toSet()   // her çift sıralı
 
         /** Bir harfle karışan harfler (kendisi dahil). */
         private val ESLER: Map<Char, CharArray> = ('a'..'z').associateWith { a ->
@@ -150,6 +150,9 @@ class YazimDuzeltici private constructor(
         // Kısa kelimelerde (HP, OK…) sadece harf karışıklığı düzeltilir.
         val esik = when {
             k.length <= 3 -> 0.45f
+            // Kısa kelimede tek bir "gerçek" harf değişikliği bile başka kelime yapar (fuck → puck):
+            // sadece karışan/ince harf düzeltmeleri
+            k.length <= 5 -> if (supheli) 0.9f else 0.45f
             supheli -> maxOf(0.8f, k.length * 0.3f).coerceAtMost(3f)
             else -> 0.8f
         }

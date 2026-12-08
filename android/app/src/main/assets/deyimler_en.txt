@@ -317,3 +317,27 @@ cheap shot|unfair attack
 low blow|unfair attack
 the calm before the storm|the quiet before danger
 calm before the storm|quiet before danger
+
+# --- Küfürlü ifadeler (çevirmen tuhaf çeviriyor; anlamı korunarak)
+crazy fuck|crazy bastard
+you fuck|you bastard
+motherfucker|bastard
+motherfucking|damn
+fucker|bastard
+fuck off|go away
+fuck you|I hate you
+fucking hell|damn it
+fucking|damn
+fuckin'|damn
+fuckin|damn
+fuck$|damn
+oh fuck$|oh no
+shit$|damn
+oh shit$|oh no
+holy fuck|wow
+bullshit|nonsense
+piece of shit|worthless bastard
+you little shit|you little bastard
+dumbass|idiot
+jackass|idiot
+asshole|bastard

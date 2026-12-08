@@ -234,7 +234,7 @@ class CeviriServisi : Service() {
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
         altyaziModu = prefs.getString("alan", "tum") == "alt"
-        val dosya = java.io.File(filesDir, "onbellek3_${kaynak.kod}_${hedef.kod}.tsv")
+        val dosya = java.io.File(filesDir, "onbellek4_${kaynak.kod}_${hedef.kod}.tsv")
         onbellekDosyasi = dosya
         isci.execute { onbellegiYukle(dosya) }
         duzeltici = null
@@ -701,6 +701,10 @@ class CeviriServisi : Service() {
         if (artimli && kirliSeritler.isNotEmpty()) {
             y0 = (kirliSeritler.minOf { it[0] } - 24).coerceAtLeast(0)
             y1 = (kirliSeritler.maxOf { it[1] } + 24).coerceAtMost(bmp.height)
+            // Sınır bir yazı satırının ortasından geçmesin (yarım satır okunup atlanıyordu):
+            // en yakın boş (düz renk) satır aralığına kaydır
+            if (y0 > 0) y0 = sakinSatir(bmp, y0, -1)
+            if (y1 < bmp.height) y1 = sakinSatir(bmp, y1, +1)
             if (y1 - y0 > bmp.height * 7 / 10) { y0 = 0; y1 = bmp.height }
         }
         if (altyaziModu) y0 = maxOf(y0, altyaziUst(bmp.height))
@@ -1081,6 +1085,31 @@ class CeviriServisi : Service() {
 
     private var altyaziMetinleri: List<String> = emptyList()
     private var altyaziBos = 0
+
+    /**
+     * [y]'den [yon] yönünde (−1 yukarı, +1 aşağı) en fazla ~200 px giderek yazı içermeyen
+     * (5 satır boyunca düz renk) ilk yeri bulur. Bulamazsa o kadar ileri gider.
+     */
+    private fun sakinSatir(bmp: Bitmap, y: Int, yon: Int): Int {
+        val adimX = maxOf(1, bmp.width / 160)
+        var art = 0
+        var yy = y.coerceIn(0, bmp.height - 1)
+        val son = (y + yon * 200).coerceIn(0, bmp.height - 1)
+        while (yy != son) {
+            var enAz = 255
+            var enCok = 0
+            var x = 0
+            while (x < bmp.width) {
+                val p = parlaklik(bmp.getPixel(x, yy))
+                if (p < enAz) enAz = p
+                if (p > enCok) enCok = p
+                x += adimX
+            }
+            if (enCok - enAz < 28) { if (++art >= 5) return yy - yon * 2 } else art = 0
+            yy += yon
+        }
+        return son
+    }
 
     /** Altyazı modunda çevrilen alanın üst sınırı (ekranın alt %38'i). */
     private fun altyaziUst(h: Int) = h * 62 / 100
