@@ -16,7 +16,8 @@ android {
         versionCode = surumNo
         versionName = "1.$surumNo"
         // Sadece telefon işlemcileri: APK boyutunu küçültür
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // Sadece 64 bit: son yıllardaki bütün telefonlar. (32 bit eklemek APK'yı ~12 MB büyütüyor.)
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     // Sabit imza: GitHub'daki IMZA_ANAHTARI sırrı varsa derleme onunla imzalanır,
@@ -36,6 +37,9 @@ android {
     buildTypes {
         debug {
             if (imzaDosyasi != null) signingConfig = signingConfigs.getByName("sabit")
+            // Kullanılmayan kodu at (APK ~7 MB küçülür)
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
             isMinifyEnabled = false
