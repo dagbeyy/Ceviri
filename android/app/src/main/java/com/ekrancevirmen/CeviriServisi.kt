@@ -763,7 +763,7 @@ class CeviriServisi : Service() {
             val balonA = balonAlani
             val balonR = Rect(balonA.sol, balonA.ust, balonA.sag, balonA.alt)
             // Önce bütün blokları topla, önbellekte olmayanların hepsini AYNI ANDA çeviriye gönder
-            class Aday(val alan: Rect, val metin: String, val satir: Int)
+            class Aday(val alan: Rect, val metin: String, val satir: Int, val satirlar: List<String>)
             val bloklar = ArrayList<Paragraf>()
             for (blok in sonuc.textBlocks) {
                 val alan = Rect(blok.boundingBox ?: continue)
@@ -814,7 +814,7 @@ class CeviriServisi : Service() {
             for (p in paragraflaraBirlestir(bloklar, gevsek = altyazi)) {
                 val metin = satirlariBirlestir(p.satirlar).trim()
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
-                adaylar += Aday(p.alan, metin, p.satirlar.size)
+                adaylar += Aday(p.alan, metin, p.satirlar.size, p.satirlar.toList())
             }
             // Aynı uzun cümle hem eski bir kutuda hem başka yerde okunduysa eski kutu takılı kalmış
             if (mevcut != null && mevcutMetin != null) {
@@ -839,12 +839,13 @@ class CeviriServisi : Service() {
                 if (yayin.iptal) break
                 val alan = aday.alan
                 val metin = aday.metin
-                val ceviri = onbellek.get(metin) ?: try {
+                var ceviri = onbellek.get(metin) ?: try {
                     gorevler[metin]?.let { Tasks.await(it, 8, TimeUnit.SECONDS) }
                         ?.also { onbellek.put(metin, it); onbellekDegisti = true }
                 } catch (e: Exception) {
                     Log.w(TAG, "Çeviri hatası", e); null
                 }
+                if (ceviri != null) ceviri = eksikseParcalaCevir(metin, ceviri, aday.satirlar)
                 if (ceviri != null && !ceviri.equals(metin, ignoreCase = true)) {
                     // (Zaten hedef dilde olan yazıların üstünü kapatma)
                     if (altyazi) {
@@ -975,6 +976,36 @@ class CeviriServisi : Service() {
         }
         // Kelime başındaki | çoğunlukla I'dır
         return sb.toString().replace(Regex("(?<![\\p{L}\\d])\\|(?=\\p{L})"), "I").replace(Regex("\\s{2,}"), " ")
+    }
+
+    /** Parçalı çevirisi denenmiş metinler (her seferinde tekrar denenmesin). */
+    private val parcaliDenendi = HashSet<String>()
+
+    /**
+     * Telefondaki çevirmen yarım kalmış/uzun cümlelerde bazen kelimeleri atlıyor
+     * ("THEN HUMANS SLEW DRAGONS, USHERING IN THE" → "Sonra insanlar ejderhalar").
+     * Çeviri orijinale göre çok kısaysa satırları ayrı ayrı çevirip birleştir; daha uzunsa onu kullan.
+     * `isci` thread'i.
+     */
+    private fun eksikseParcalaCevir(metin: String, ceviri: String, satirlar: List<String>): String {
+        if (satirlar.size < 2 || satirAyirici.isEmpty()) return ceviri
+        val kaynakK = metin.split(' ').count { k -> k.any { it.isLetter() } }
+        val ceviriK = ceviri.split(' ').count { k -> k.any { it.isLetter() } }
+        if (kaynakK < 5 || ceviriK * 100 >= kaynakK * 45) return ceviri
+        synchronized(parcaliDenendi) { if (!parcaliDenendi.add(metin)) return ceviri }
+        return try {
+            val parcalar = satirlar.map { cumleDuzeni(it.trim()) }.filter { it.isNotEmpty() }
+                .map { cevirmen.translate(it) }
+                .map { Tasks.await(it, 4, TimeUnit.SECONDS).trim() }
+            val birlesik = parcalar.joinToString(" ")
+            val yeniK = birlesik.split(' ').count { k -> k.any { it.isLetter() } }
+            if (yeniK > ceviriK) {
+                onbellek.put(metin, birlesik); onbellekDegisti = true
+                birlesik
+            } else ceviri
+        } catch (e: Exception) {
+            ceviri
+        }
     }
 
     /**
