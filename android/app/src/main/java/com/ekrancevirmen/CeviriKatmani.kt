@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.text.Layout
 import android.os.Build
 import android.os.SystemClock
 import android.text.StaticLayout
@@ -67,10 +69,14 @@ class CeviriKatmani(
     private var duzeltY = 0
     private var kalibreEdildi = false
 
-    // Akıcı hareket: ölçümler arasında kutular her ekran karesinde hıza göre ilerletilir
+    // Akıcı hareket: ölçümler arasında kutular her ekran karesinde hıza göre ilerletilir.
+    // olculen: ölçülen toplam kayma. gosterilen: ekranda çizilen toplam kayma; hedefe her
+    // karede yumuşakça yaklaşır, böylece ne ölçüm gelince ne de kaydırma durunca zıplama olur.
     private val koreograf = Choreographer.getInstance()
     private var hiz = 0f            // px / ms (dikey)
     private var olcumZamani = 0L
+    private var olculen = 0f
+    private var gosterilen = 0f
     private var kareBekliyor = false
     private val kareGeri = Choreographer.FrameCallback { kareCiz() }
 
@@ -98,6 +104,8 @@ class CeviriKatmani(
         hareketli = BooleanArray(yeni.size) { true }
         hiz = 0f
         olcumZamani = 0L
+        olculen = 0f
+        gosterilen = 0f
         yenidenKur()
     }
 
@@ -118,6 +126,21 @@ class CeviriKatmani(
     }
 
     /**
+     * Mevcut kutulara dokunmadan yenilerini ekle (yanıp sönme olmaz). Servis aynı kutuları
+     * kendi listesinin SONUNA ekleyip [yeniNesil]'e geçer.
+     */
+    fun kutuEkle(eskiNesil: Int, yeniNesil: Int, yeni: List<Kutu>) {
+        if (eskiNesil != nesil) return
+        nesil = yeniNesil
+        if (yeni.isEmpty()) return
+        val bas = kutular.size
+        kutular = kutular + yeni
+        alanlar = alanlar + Array(yeni.size) { yeni[it].alan }
+        hareketli = hareketli + BooleanArray(yeni.size) { true }
+        gruplaVeEkle((bas until kutular.size).toList())
+    }
+
+    /**
      * Kaydırma ölçüldü: kutuların ölçülen yerleri, hangilerinin kaydığı, bu ölçümdeki kayma
      * ve ölçüm zamanı. Pencereler bir sonraki ekran karesinde (tek seferde) taşınır.
      */
@@ -125,8 +148,14 @@ class CeviriKatmani(
         if (nesil != this.nesil || yeniAlanlar.size != alanlar.size) return
         val gecen = zaman - olcumZamani
         val anlik = if (olcumZamani == 0L || gecen > 150) 0f else dy / gecen.coerceAtLeast(8).toFloat()
-        hiz = if (hiz == 0f || anlik == 0f) anlik else hiz * 0.3f + anlik * 0.7f
+        hiz = when {
+            hiz == 0f || anlik == 0f -> anlik
+            // Yavaşlıyorsa hemen inan (yoksa kutu yazının önüne geçer), hızlanıyorsa yumuşat
+            abs(anlik) < abs(hiz) || anlik * hiz < 0 -> hiz * 0.15f + anlik * 0.85f
+            else -> hiz * 0.35f + anlik * 0.65f
+        }
         olcumZamani = zaman
+        olculen += dy
         for (i in alanlar.indices) {
             alanlar[i] = yeniAlanlar[i]
             hareketli[i] = yeniHareketli.getOrElse(i) { true }
@@ -149,15 +178,23 @@ class CeviriKatmani(
         }
     }
 
-    /** Her ekran karesinde bir kez: ölçülen yer + hız × geçen süre. */
+    /** Her ekran karesinde bir kez: hedefe (ölçülen + tahmin) yumuşakça yaklaş. */
     private fun kareCiz() {
         kareBekliyor = false
         val gecen = SystemClock.uptimeMillis() - olcumZamani
-        if (gecen > DURMA_MS) hiz = 0f // kaydırma durdu: tahmin yok, ölçülen yere otur
+        val durdu = gecen > DURMA_MS
+        if (durdu) hiz = 0f // kaydırma durdu: hedef artık ölçülen yer
         val sinir = abs(hiz) * 120f
-        val tahmin = (hiz * (gecen + GECIKME_MS)).coerceIn(-sinir, sinir).roundToInt()
-        for (g in gruplar) yerlestir(g, tahmin)
-        if (hiz != 0f) kareIste()
+        val hedef = olculen + (hiz * (gecen + GECIKME_MS)).coerceIn(-sinir, sinir)
+        val fark = hedef - gosterilen
+        gosterilen = when {
+            abs(fark) < 0.5f || abs(fark) > 400f -> hedef            // çok küçükse otur, çok büyükse atla
+            durdu -> gosterilen + fark * 0.3f                       // yerine yavaşça otur
+            else -> gosterilen + fark * 0.65f                       // kayarken yakından takip et
+        }
+        val ek = (gosterilen - olculen).roundToInt()
+        for (g in gruplar) yerlestir(g, ek)
+        if (hiz != 0f || abs(hedef - gosterilen) >= 0.5f) kareIste()
     }
 
     // ------------------------------------------------------------------ Pencereler
@@ -171,11 +208,16 @@ class CeviriKatmani(
     /** Kutuları paragraf gruplarına ayırıp her grup için bir pencere aç. */
     private fun yenidenKur() {
         temizle()
-        if (kutular.isEmpty()) return
+        gruplaVeEkle(kutular.indices.toList())
+    }
+
+    private fun gruplaVeEkle(siralar: List<Int>) {
+        if (siralar.isEmpty()) return
         // Çok fazla blok varsa en büyükleri göster
-        val secilen = kutular.indices
+        val yer = (EN_FAZLA_KUTU - gruplar.sumOf { it.uyeler.size }).coerceAtLeast(0)
+        val secilen = siralar
             .sortedByDescending { val a = alanlar[it]; (a.sag - a.sol) * (a.alt - a.ust) }
-            .take(EN_FAZLA_KUTU)
+            .take(yer)
             .sortedBy { alanlar[it].ust }
 
         // Alt alta, yatayda örtüşen ve arası dar kutular aynı gruba
@@ -219,7 +261,7 @@ class CeviriKatmani(
         }
         g.params = p
         gorunurlukUygula(g)
-        konumHesapla(g, 0)
+        konumHesapla(g, (gosterilen - olculen).roundToInt())
         try {
             wm.addView(g, p)
             gruplar += g
@@ -287,6 +329,15 @@ class CeviriKatmani(
             val x: Float, val y: Float, val g: Float, val h: Float, val duzen: StaticLayout, val boya: Paint,
         )
 
+        private fun duzenKur(metin: String, yazi: TextPaint, genislik: Int) =
+            StaticLayout.Builder.obtain(metin, 0, metin.length, yazi, genislik)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL)
+                .setLineSpacing(0f, 0.95f)
+                .setIncludePad(false)
+                .build()
+
         init {
             val sol = uyeler.minOf { alanlar[it].sol }
             val ust = uyeler.minOf { alanlar[it].ust }
@@ -297,23 +348,29 @@ class CeviriKatmani(
                 val k = kutular[i]
                 val a = alanlar[i]
                 val gen = (a.sag - a.sol + 2 * pay).coerceAtLeast(1)
+                val icGen = (gen - 2 * pay).coerceAtLeast(1)
                 val kutuH = (a.alt - a.ust).toFloat()
-                val yazi = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = k.yaziRenk }
-                // Orijinal satır yüksekliğine yakın bir boyutla başla, sığana kadar küçült
-                var boyut = (kutuH / k.satirSayisi.coerceAtLeast(1) * 0.8f).coerceIn(9 * d, 30 * d)
-                var l: StaticLayout
-                while (true) {
-                    yazi.textSize = boyut
-                    l = StaticLayout.Builder.obtain(k.metin, 0, k.metin.length, yazi, gen)
-                        .setIncludePad(false)
-                        .build()
-                    if (l.height <= kutuH + 2 * pay || boyut <= 9 * d) break
-                    boyut *= 0.92f
+                val yazi = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                    color = k.yaziRenk
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
-                val h = maxOf(kutuH + 2 * pay, l.height.toFloat())
+                // Kutuya sığan EN BÜYÜK yazı boyutunu bul (orijinal satır boyunu geçmeden)
+                val enBuyuk = (kutuH / k.satirSayisi.coerceAtLeast(1) * 0.82f).coerceIn(9 * d, 32 * d)
+                var alt0 = 8 * d
+                var ust0 = enBuyuk
+                var l: StaticLayout? = null
+                repeat(7) {
+                    val orta = (alt0 + ust0) / 2
+                    yazi.textSize = orta
+                    val deneme = duzenKur(k.metin, yazi, icGen)
+                    if (deneme.height <= kutuH + pay) { alt0 = orta; l = deneme } else ust0 = orta
+                }
+                yazi.textSize = alt0
+                val duzen = l ?: duzenKur(k.metin, yazi, icGen)
+                val h = maxOf(kutuH + 2 * pay, duzen.height.toFloat() + pay)
                 val x = (a.sol - sol).toFloat()
                 val y = (a.ust - ust).toFloat()
-                liste += Parca(x, y, gen.toFloat(), h, l, Paint().apply { color = k.arkaRenk })
+                liste += Parca(x, y, gen.toFloat(), h, duzen, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = k.arkaRenk })
                 sag = maxOf(sag, (x + gen).toInt())
                 alt = maxOf(alt, (y + h).toInt())
             }
@@ -330,10 +387,11 @@ class CeviriKatmani(
         }
 
         override fun onDraw(canvas: Canvas) {
+            val r = 3 * d
             for (p in parcalar) {
-                canvas.drawRect(p.x, p.y, p.x + p.g, p.y + p.h, p.boya)
+                canvas.drawRoundRect(p.x, p.y, p.x + p.g, p.y + p.h, r, r, p.boya)
                 canvas.save()
-                canvas.translate(p.x, p.y + (p.h - p.duzen.height) / 2f) // dikeyde ortala
+                canvas.translate(p.x + pay, p.y + (p.h - p.duzen.height) / 2f) // dikeyde ortala
                 p.duzen.draw(canvas)
                 canvas.restore()
             }

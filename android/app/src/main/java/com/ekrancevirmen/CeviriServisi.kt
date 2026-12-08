@@ -42,6 +42,7 @@ import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognizer
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -71,7 +72,7 @@ class CeviriServisi : Service() {
         private const val TAKIP_ARALIK_MS = 12L
 
         /** Kaydırma bittikten sonra bu kadar sakin kalırsa yeni yazılar taranır. */
-        private const val SAKIN_MS = 150L
+        private const val SAKIN_MS = 100L
 
         @Volatile var calisiyor = false
             private set
@@ -143,6 +144,7 @@ class CeviriServisi : Service() {
     private lateinit var tanimayici: TextRecognizer
     private lateinit var cevirmen: Translator
     private var satirAyirici = " "
+    private var hedefDil: Locale = Locale.ROOT
     private val onbellek = LruCache<String, String>(500)
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -204,6 +206,7 @@ class CeviriServisi : Service() {
 
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
+        hedefDil = Locale.forLanguageTag(hedef.kod)
         cevirmen = Translation.getClient(
             TranslatorOptions.Builder()
                 .setSourceLanguage(kaynak.kod)
@@ -522,21 +525,27 @@ class CeviriServisi : Service() {
     /** Ana thread. Katmanı bir an gizler ki OCR kendi çevirimizi değil orijinal yazıyı görsün. */
     private fun taramaBaslat() {
         mesgul = true
+        val k = kirli
         kirli = 0
         sonTarama = SystemClock.uptimeMillis()
-        val gizlendi = katman.icerikVar() && kutularGorunur
+        val icerik = katman.icerikVar() && kutularGorunur
+        // Güvenli modda kutular ekran görüntüsünde siyah görünür, OCR onları okuyamaz.
+        // Kaydırmadan sonra sadece YENİ gelen yazıları oku: kutuları gizlemeye gerek yok,
+        // hem yanıp sönme olmaz hem de beklemeden hemen taranır.
+        val artimli = icerik && guvenliMod == true && k == 2
+        val gizlendi = icerik && !artimli
         val gizlemeZamani = SystemClock.uptimeMillis()
         if (gizlendi) kutulariGoster(false)
-        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0) }, if (gizlendi) 50 else 0)
+        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0, artimli) }, if (gizlendi) 50 else 0)
     }
 
     /** `arka` thread'i. Katman gizlendikten sonra gelen ilk kareyi bekler. */
-    private fun kareyiAl(gizlemeZamani: Long, temizKareGerekli: Boolean, deneme: Int) {
+    private fun kareyiAl(gizlemeZamani: Long, temizKareGerekli: Boolean, deneme: Int, artimli: Boolean = false) {
         val kare = sonKare
         val kareEski = temizKareGerekli && sonKareZamani <= gizlemeZamani + 30
         if (kare == null || kareEski) {
             if (deneme < 8) {
-                arka.postDelayed({ kareyiAl(gizlemeZamani, temizKareGerekli, deneme + 1) }, 40)
+                arka.postDelayed({ kareyiAl(gizlemeZamani, temizKareGerekli, deneme + 1, artimli) }, 40)
                 return
             }
             if (kare == null) {
@@ -551,7 +560,10 @@ class CeviriServisi : Service() {
         // Temiz kare alındı: kutuları (yedek modda kaydırmadan sonra takip edilen yeni yerlerinde) göster
         ana.post { gizliKaydirma = false; kutulariGoster(!duraklatildi) }
         if (bmp == null) { ana.post { mesgul = false }; return }
-        isci.execute { analizEt(bmp, sayac) }
+        // Artımlı taramada mevcut kutuların yerleri: o alanlardaki yazı zaten çevrili
+        val mevcut = if (artimli) aktif.map { Rect(it.sol - 6, it.ust - 6, it.sag + 6, it.alt + 6) } else null
+        val mevcutNesil = nesil
+        isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil) }
     }
 
     private fun bitmapeCevir(kare: Image): Bitmap {
@@ -566,7 +578,7 @@ class CeviriServisi : Service() {
     }
 
     /** `isci` thread'i: OCR + çeviri + renk örnekleme. */
-    private fun analizEt(bmp: Bitmap, sayac: Int) {
+    private fun analizEt(bmp: Bitmap, sayac: Int, mevcut: List<Rect>? = null, mevcutNesil: Int = 0) {
         val kutular = ArrayList<CeviriKatmani.Kutu>()   // ekran koordinatında (katman için)
         val alanlar = ArrayList<Bolge>()                // yakalama koordinatında (takip için)
         try {
@@ -579,7 +591,8 @@ class CeviriServisi : Service() {
             for (blok in sonuc.textBlocks) {
                 val alan = blok.boundingBox ?: continue
                 if (Rect.intersects(alan, balonR)) continue
-                val metin = blok.lines.joinToString(satirAyirici) { it.text }.trim()
+                if (mevcut != null && mevcut.any { Rect.intersects(it, alan) }) continue
+                val metin = satirlariBirlestir(blok.lines.map { it.text }).trim()
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
                 adaylar += Aday(alan, metin, blok.lines.size)
             }
@@ -601,13 +614,14 @@ class CeviriServisi : Service() {
                 if (ceviri.equals(metin, ignoreCase = true)) continue
 
                 val arkaRenk = arkaPlanRengi(bmp, alan)
+                val yaziRenk = yaziRengi(bmp, alan, arkaRenk)
                 val b = Bolge(alan.left, alan.top, alan.right, alan.bottom)
                 alanlar += b
                 kutular += CeviriKatmani.Kutu(
                     alan = ekrana(b),
-                    metin = ceviri,
+                    metin = buyukKucukUyarla(metin, ceviri),
                     arkaRenk = arkaRenk,
-                    yaziRenk = if (parlaklik(arkaRenk) > 150) Color.rgb(20, 20, 20) else Color.WHITE,
+                    yaziRenk = yaziRenk,
                     satirSayisi = aday.satir,
                 )
             }
@@ -622,6 +636,24 @@ class CeviriServisi : Service() {
                 // Biz okurken ekran kaydı: sonuçlar eski konumda, ekran durunca yeniden tara
                 kirli = 2
                 ana.post { mesgul = false }
+                return@post
+            }
+            if (mevcut != null) {
+                // Artımlı: mevcut kutulara dokunmadan yenilerini ekle
+                if (mevcutNesil != nesil) {
+                    kirli = 2
+                    ana.post { mesgul = false }
+                    return@post
+                }
+                aktif += alanlar
+                kutular.forEach { aktifRenk += it.arkaRenk }
+                val eski = nesil
+                nesil++
+                val n = nesil
+                ana.post {
+                    if (canli && calisiyor) katman.kutuEkle(eski, n, kutular)
+                    mesgul = false
+                }
                 return@post
             }
             val bitis = SystemClock.uptimeMillis() + 600
@@ -707,6 +739,69 @@ class CeviriServisi : Service() {
         if (ornekler.isEmpty()) return Color.rgb(30, 30, 46)
         ornekler.sortBy { parlaklik(it) }
         return ornekler[ornekler.size / 2] or 0xFF000000.toInt() // ortanca renk, tam opak
+    }
+
+    /**
+     * Orijinal yazının rengini bulur: kutunun içinde arka plandan en çok ayrışan pikseller.
+     * Yeterince okunaklı değilse siyah/beyaz.
+     */
+    private fun yaziRengi(bmp: Bitmap, r: Rect, arka: Int): Int {
+        val yedek = if (parlaklik(arka) > 150) Color.rgb(20, 20, 20) else Color.WHITE
+        val x0 = r.left.coerceIn(0, bmp.width - 1)
+        val x1 = r.right.coerceIn(0, bmp.width - 1)
+        val y0 = r.top.coerceIn(0, bmp.height - 1)
+        val y1 = r.bottom.coerceIn(0, bmp.height - 1)
+        if (x1 <= x0 || y1 <= y0) return yedek
+        val adimX = ((x1 - x0) / 40).coerceAtLeast(1)
+        val adimY = ((y1 - y0) / 12).coerceAtLeast(1)
+        val ar = Color.red(arka); val ag = Color.green(arka); val ab = Color.blue(arka)
+        val adaylar = ArrayList<Pair<Int, Int>>()   // (uzaklık, renk)
+        var y = y0
+        while (y <= y1) {
+            var x = x0
+            while (x <= x1) {
+                val c = bmp.getPixel(x, y)
+                val u = abs(Color.red(c) - ar) + abs(Color.green(c) - ag) + abs(Color.blue(c) - ab)
+                if (u > 90) adaylar += u to c
+                x += adimX
+            }
+            y += adimY
+        }
+        if (adaylar.size < 6) return yedek
+        // Kenar yumuşatma piksellerini at: en uzak %30'un ortalaması
+        adaylar.sortByDescending { it.first }
+        val ust = adaylar.subList(0, (adaylar.size * 3 / 10).coerceAtLeast(3))
+        var rr = 0; var gg = 0; var bb = 0
+        for ((_, c) in ust) { rr += Color.red(c); gg += Color.green(c); bb += Color.blue(c) }
+        val renk = Color.rgb(rr / ust.size, gg / ust.size, bb / ust.size)
+        return if (abs(parlaklik(renk) - parlaklik(arka)) < 90) yedek else renk
+    }
+
+    /** OCR satırlarını birleştirir; satır sonunda bölünmüş kelimeleri ("çevi-\nri") tekrar birleştirir. */
+    private fun satirlariBirlestir(satirlar: List<String>): String {
+        if (satirAyirici.isEmpty()) return satirlar.joinToString("")
+        val sb = StringBuilder()
+        for (s in satirlar) {
+            val t = s.trim()
+            if (t.isEmpty()) continue
+            if (sb.length >= 2 && sb.last() == '-' && sb[sb.length - 2].isLetter() && t.first().isLowerCase()) {
+                sb.setLength(sb.length - 1)
+            } else if (sb.isNotEmpty()) sb.append(satirAyirici)
+            sb.append(t)
+        }
+        return sb.toString()
+    }
+
+    /** Orijinal tamamen BÜYÜK harfse çeviri de öyle; büyük harfle başlıyorsa çeviri de. */
+    private fun buyukKucukUyarla(orijinal: String, ceviri: String): String {
+        val harfler = orijinal.filter { it.isLetter() }
+        if (harfler.length >= 3 && harfler.all { it.isUpperCase() }) return ceviri.uppercase(hedefDil)
+        val ilk = orijinal.firstOrNull { it.isLetter() }
+        val i = ceviri.indexOfFirst { it.isLetter() }
+        if (ilk != null && ilk.isUpperCase() && i >= 0 && ceviri[i].isLowerCase()) {
+            return ceviri.substring(0, i) + ceviri.substring(i, i + 1).uppercase(hedefDil) + ceviri.substring(i + 1)
+        }
+        return ceviri
     }
 
     private fun parlaklik(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
