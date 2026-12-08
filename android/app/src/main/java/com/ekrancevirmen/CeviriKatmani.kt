@@ -42,7 +42,14 @@ class CeviriKatmani(
         val satirSayisi: Int,
         /** Altyazı: yazı ortalı. */
         val ortala: Boolean = false,
+        /** Uzun basınca gösterilir: düzeltilmiş orijinal, OCR'ın ham okuduğu, çevirmene giden. */
+        val kaynak: String = "",
+        val ham: String = "",
+        val cevrilen: String = "",
     )
+
+    /** Bir kutuya uzun basıldı. */
+    var uzunBasildi: ((Kutu) -> Unit)? = null
 
     /** Kullanıcının seçtiği yazı boyutu çarpanı (Küçük 0.85, Normal 1, Büyük 1.25). */
     var yaziOlcegi = 1f
@@ -412,8 +419,25 @@ class CeviriKatmani(
             ilkDx = alanlar[uyeler[0]].sol - sol
             ilkDy = alanlar[uyeler[0]].ust - ust
 
+            // Kısa dokunma: çevirileri 3 sn gizle. Uzun basma: o kutunun orijinal metnini göster.
+            var uzunOldu = false
+            var basilan: Kutu? = null
+            val uzun = Runnable { uzunOldu = true; basilan?.let { k -> uzunBasildi?.invoke(k) } }
             setOnTouchListener { _, e ->
-                if (e.action == MotionEvent.ACTION_DOWN) dokunuldu()
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        uzunOldu = false
+                        basilan = parcalar.indexOfFirst { p ->
+                            e.x >= p.x && e.x <= p.x + p.g && e.y >= p.y && e.y <= p.y + p.h
+                        }.takeIf { it >= 0 }?.let { kutular.getOrNull(uyeler[it]) }
+                        postDelayed(uzun, 450)
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        removeCallbacks(uzun)
+                        if (!uzunOldu) dokunuldu()
+                    }
+                    MotionEvent.ACTION_CANCEL -> removeCallbacks(uzun)
+                }
                 true
             }
         }

@@ -55,7 +55,7 @@ class YazimDuzeltici private constructor(
         /** OCR'ın birbirine karıştırdığı harf çiftleri (küçük harf). */
         private val KARISAN: Set<String> = listOf(
             "it", "il", "ij", "lt", "jl", "ir", "fi", "ft",
-            "cg", "gq", "oq", "od", "ce",
+            "cg", "gq", "oq", "od", "ce", "fp",
             "uv", "nh", "mn", "rn", "vy", "sz", "bh", "pr", "ao",
         ).map { if (it[0] <= it[1]) it else "${it[1]}${it[0]}" }.toSet()   // her çift sıralı
 

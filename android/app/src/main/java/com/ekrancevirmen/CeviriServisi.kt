@@ -221,6 +221,7 @@ class CeviriServisi : Service() {
         balonuEkle()
         katman = CeviriKatmani(this, wm) { orijinaliGoster() }
         katman.yaziOlcegi = getSharedPreferences("ayarlar", MODE_PRIVATE).getFloat("yazi_olcegi", 1f)
+        katman.uzunBasildi = { bilgiGoster(it) }
         canliAyarla(true)
         return START_NOT_STICKY
     }
@@ -773,7 +774,7 @@ class CeviriServisi : Service() {
             val balonA = balonAlani
             val balonR = Rect(balonA.sol, balonA.ust, balonA.sag, balonA.alt)
             // Önce bütün blokları topla, önbellekte olmayanların hepsini AYNI ANDA çeviriye gönder
-            class Aday(val alan: Rect, val metin: String, val satir: Int, val satirlar: List<String>)
+            class Aday(val alan: Rect, val metin: String, val satir: Int, val satirlar: List<String>, val ham: String)
             val bloklar = ArrayList<Paragraf>()
             for (blok in sonuc.textBlocks) {
                 val alan = Rect(blok.boundingBox ?: continue)
@@ -803,28 +804,33 @@ class CeviriServisi : Service() {
                 // Çok eğik yazı (logo, süs) kutuya oturmaz; manga balonlarındaki hafif eğim sorun değil
                 if (blok.lines.any { abs(it.angle) > 30f }) continue
                 // Emin olunmayan satırları at; bloğun çoğu şüpheliyse hiç çevirme
-                val iyi = blok.lines.filter { it.text.isNotBlank() && it.confidence >= MIN_GUVEN }
+                // Satırı düzelt; güveni düşük olsa bile düzeltilmiş hali gerçek kelimelere
+                // benziyorsa tut (bulanık manga yazısında ilk satır böyle düşüyordu)
+                val duzeltilmis = blok.lines.filter { it.text.isNotBlank() }.map { it to duzelt(yazimiDuzelt(it)) }
+                val tutulan = duzeltilmis.filter { (l, d) -> l.confidence >= MIN_GUVEN || kelimeyeBenziyor(d) }
+                val iyi = tutulan.map { it.first }
                 if (iyi.isEmpty() || iyi.size * 2 < blok.lines.size) continue
                 // Çizgi roman/manga fontlarında güven düşük çıkar ama okuma doğrudur. Düşük güvende
                 // kelimelere bak: gerçek kelimelere benziyorsa çevir, karmaşıksa atla.
-                val satirlar = iyi.map { duzelt(yazimiDuzelt(it)) }.toMutableList()
+                val satirlar = tutulan.map { it.second }.toMutableList()
+                val hamSatirlar = iyi.map { it.text }
                 val ortGuven = iyi.map { it.confidence }.average()
                 if (ortGuven < 0.65 && !kelimeyeBenziyor(satirlar.joinToString(" "))) continue
                 if (iyi.size == blok.lines.size) {
-                    bloklar += Paragraf(alan, satirlar)
+                    bloklar += Paragraf(alan, satirlar, hamSatirlar.toMutableList())
                 } else {
                     // Sadece iyi satırların alanını kapla
                     val r0 = Rect(iyi[0].boundingBox ?: alan)
                     for (l in iyi) l.boundingBox?.let { r0.union(it) }
                     r0.offset(0, y0)
-                    bloklar += Paragraf(r0, satirlar)
+                    bloklar += Paragraf(r0, satirlar, hamSatirlar.toMutableList())
                 }
             }
             val adaylar = ArrayList<Aday>()
             for (p in paragraflaraBirlestir(bloklar, gevsek = altyazi)) {
                 val metin = satirlariBirlestir(p.satirlar).trim()
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
-                adaylar += Aday(p.alan, metin, p.satirlar.size, p.satirlar.toList())
+                adaylar += Aday(p.alan, metin, p.satirlar.size, p.satirlar.toList(), p.ham.joinToString(" / "))
             }
             // Aynı uzun cümle hem eski bir kutuda hem başka yerde okunduysa eski kutu takılı kalmış
             if (mevcut != null && mevcutMetin != null) {
@@ -870,6 +876,7 @@ class CeviriServisi : Service() {
                             yaziRenk = Color.WHITE,
                             satirSayisi = aday.satir,
                             ortala = true,
+                            kaynak = metin, ham = aday.ham, cevrilen = cevrilecek(metin),
                         )
                     } else {
                         val arkaRenk = arkaPlanRengi(bmp, alan)
@@ -883,6 +890,7 @@ class CeviriServisi : Service() {
                             arkaRenk = arkaRenk,
                             yaziRenk = yaziRenk,
                             satirSayisi = aday.satir,
+                            kaynak = metin, ham = aday.ham, cevrilen = cevrilecek(metin),
                         )
                     }
                 }
@@ -909,7 +917,9 @@ class CeviriServisi : Service() {
     }
 
     /** OCR bloğu (yakalama koordinatı) ve satırları; paragraf birleştirmede büyür. */
-    private class Paragraf(var alan: Rect, val satirlar: MutableList<String>)
+    private class Paragraf(
+        var alan: Rect, val satirlar: MutableList<String>, val ham: MutableList<String> = ArrayList(),
+    )
 
     /**
      * ML Kit bazen aynı paragrafı/cümleyi iki bloğa böler; yarım cümle yanlış çevrilir.
@@ -936,8 +946,9 @@ class CeviriServisi : Service() {
             if (hedef != null) {
                 hedef.alan.union(b.alan)
                 hedef.satirlar += b.satirlar
+                hedef.ham += b.ham
             } else {
-                sonuc += Paragraf(Rect(b.alan), b.satirlar.toMutableList())
+                sonuc += Paragraf(Rect(b.alan), b.satirlar.toMutableList(), b.ham.toMutableList())
             }
         }
         return sonuc
@@ -961,7 +972,8 @@ class CeviriServisi : Service() {
             if (h != null) {
                 h.alan.union(b.alan)
                 h.satirlar[0] = h.satirlar[0] + (if (satirAyirici.isEmpty()) "" else " ") + b.satirlar[0]
-            } else sonuc += Paragraf(Rect(b.alan), b.satirlar.toMutableList())
+                if (h.ham.isNotEmpty() && b.ham.isNotEmpty()) h.ham[0] = h.ham[0] + " " + b.ham[0]
+            } else sonuc += Paragraf(Rect(b.alan), b.satirlar.toMutableList(), b.ham.toMutableList())
         }
         return sonuc
     }
@@ -1418,6 +1430,56 @@ class CeviriServisi : Service() {
         ana.postDelayed(devamEt, 3000)
     }
 
+    private var bilgiPenceresi: TextView? = null
+    private val bilgiyiKapat = Runnable {
+        bilgiPenceresi?.let { runCatching { wm.removeView(it) } }
+        bilgiPenceresi = null
+    }
+
+    /** Uzun basılan kutunun orijinal metnini ekranın üstünde gösterir (dokununca kapanır). */
+    private fun bilgiGoster(k: CeviriKatmani.Kutu) {
+        // Uzun basmadan önceki kısa dokunma gizlemesi olduysa geri al
+        ana.removeCallbacks(devamEt)
+        if (duraklatildi) devamEt.run()
+        bilgiyiKapat.run()
+        val d = resources.displayMetrics.density
+        val metin = buildString {
+            append("Orijinal: ").append(k.kaynak.ifEmpty { "?" })
+            if (k.ham.isNotEmpty() && k.ham.replace(" / ", " ") != k.kaynak) append("\n\nOkunan (ham): ").append(k.ham)
+            if (k.cevrilen.isNotEmpty() && k.cevrilen != k.kaynak) append("\n\nÇevirmene giden: ").append(k.cevrilen)
+            append("\n\nÇeviri: ").append(k.metin)
+        }
+        val tv = TextView(this).apply {
+            text = metin
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setTextIsSelectable(false)
+            val pd = (14 * d).toInt()
+            setPadding(pd, pd, pd, pd)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(240, 25, 25, 32)); cornerRadius = 12 * d
+            }
+            setOnClickListener { bilgiyiKapat.run() }
+        }
+        val pr = WindowManager.LayoutParams(
+            (genislik * 0.92f).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (60 * d).toInt()
+        }
+        try {
+            wm.addView(tv, pr)
+            bilgiPenceresi = tv
+            ana.removeCallbacks(bilgiyiKapat)
+            ana.postDelayed(bilgiyiKapat, 10_000)
+        } catch (e: Exception) {
+            Log.w(TAG, "Bilgi gösterilemedi", e)
+        }
+    }
+
     private val devamEt = Runnable {
         duraklatildi = false
         if (!mesgul && !gizliKaydirma) kutulariGoster(true)
@@ -1474,6 +1536,7 @@ class CeviriServisi : Service() {
         calisiyor = false
         canli = false
         ana.removeCallbacksAndMessages(null)
+        bilgiyiKapat.run()
         if (::katman.isInitialized) katman.kaldir()
         if (::balon.isInitialized) runCatching { wm.removeView(balon) }
         sanalEkran?.release()
