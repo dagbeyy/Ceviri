@@ -146,7 +146,18 @@ class CeviriServisi : Service() {
     private lateinit var cevirmen: Translator
     private var satirAyirici = " "
     private var hedefDil: Locale = Locale.ROOT
-    private val onbellek = LruCache<String, String>(500)
+    private val onbellek = LruCache<String, String>(3000)
+    /** Çeviriler telefona kaydedilir: uygulama kapanıp açılsa da tekrar çevrilmez. */
+    private var onbellekDosyasi: java.io.File? = null
+    private var onbellekDegisti = false
+    private var sonKayit = 0L
+    /** Altyazı modu: sadece ekranın alt kısmı çevrilir. */
+    @Volatile private var altyaziModu = false
+
+    // Son başarılı taramadan beri yeniden okunması gereken satır aralıkları (yakalama koordinatı).
+    // Artımlı taramada sadece bu şerit okunur (ekranın tamamı yerine): çok daha hızlı.
+    // Sadece `arka` thread'i.
+    private val kirliSeritler = ArrayList<IntArray>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -207,6 +218,10 @@ class CeviriServisi : Service() {
 
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
+        altyaziModu = prefs.getString("alan", "tum") == "alt"
+        val dosya = java.io.File(filesDir, "onbellek_${kaynak.kod}_${hedef.kod}.tsv")
+        onbellekDosyasi = dosya
+        isci.execute { onbellegiYukle(dosya) }
         hedefDil = Locale.forLanguageTag(hedef.kod)
         cevirmen = Translation.getClient(
             TranslatorOptions.Builder()
@@ -323,6 +338,7 @@ class CeviriServisi : Service() {
         if (guvenliMod != true && kutularGorunur) for (k in aktif) maske += k.genisletDikey(8, pay)
         for (m in eskiMaskeler) maske += m.first
         maske += balonAlani.genislet(16)
+        if (altyaziModu) maske += Bolge(0, 0, img.width, altyaziUst(img.height))
 
         val duzlem = img.planes[0]
         val profil = KaydirmaTakipcisi.profilCikar(
@@ -343,9 +359,11 @@ class CeviriServisi : Service() {
             Tur.AYNI -> Unit
             Tur.KUCUK_DEGISIM -> if (!kendiDegisimimiz) {
                 if (kirli == 0) kirli = 1
+                seritEkle(0, img.height)   // yerinde değişim herhangi bir yerde olabilir
                 bayatlariSil(s.bayat, simdi)
             }
             Tur.KAYDI -> {
+                seritleriKaydir(s.dy, img.height)
                 hareketSayaci++
                 sonHareket = simdi
                 kirli = 2
@@ -388,7 +406,7 @@ class CeviriServisi : Service() {
         val kalan = ArrayList<Bolge>()
         val kalanRenk = ArrayList<Int>()
         for (i in aktif.indices) {
-            if (bayat[i]) eskiMaskeler += aktif[i].genislet(12) to bitis
+            if (bayat[i]) { eskiMaskeler += aktif[i].genislet(12) to bitis; seritEkle(aktif[i].ust - 16, aktif[i].alt + 16) }
             else { kalan += aktif[i]; kalanRenk += aktifRenk[i] }
         }
         aktif.clear(); aktif += kalan
@@ -573,7 +591,18 @@ class CeviriServisi : Service() {
         // Artımlı taramada mevcut kutuların yerleri: o alanlardaki yazı zaten çevrili
         val mevcut = if (artimli) aktif.map { Rect(it.sol, it.ust, it.sag, it.alt) } else null
         val mevcutNesil = nesil
-        isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil) }
+        // Okunacak satırlar: artımlıda sadece kirli şerit, altyazı modunda ekranın altı
+        var y0 = 0
+        var y1 = bmp.height
+        if (artimli && kirliSeritler.isNotEmpty()) {
+            y0 = (kirliSeritler.minOf { it[0] } - 24).coerceAtLeast(0)
+            y1 = (kirliSeritler.maxOf { it[1] } + 24).coerceAtMost(bmp.height)
+            if (y1 - y0 > bmp.height * 7 / 10) { y0 = 0; y1 = bmp.height }
+        }
+        if (altyaziModu) y0 = maxOf(y0, altyaziUst(bmp.height))
+        if (y1 - y0 < 16) { y0 = 0; y1 = bmp.height }
+        val serit = intArrayOf(y0, y1)
+        isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil, serit) }
     }
 
     private fun bitmapeCevir(kare: Image): Bitmap {
@@ -593,22 +622,33 @@ class CeviriServisi : Service() {
         /** Artımlı taramada yanlış yerde kaldığı anlaşılan mevcut kutular (silinecek). */
         var celisen: BooleanArray? = null
         var ilkYapildi = false
+        var ilkUygulandi = false
     }
 
     /** `isci` thread'i: OCR + çeviri + renk örnekleme. */
-    private fun analizEt(bmp: Bitmap, sayac: Int, mevcut: List<Rect>? = null, mevcutNesil: Int = 0) {
+    private fun analizEt(bmp: Bitmap, sayac: Int, mevcut: List<Rect>?, mevcutNesil: Int, serit: IntArray) {
         val yayin = Yayin(mevcutNesil)
         var kutular = ArrayList<CeviriKatmani.Kutu>()   // ekran koordinatında (katman için)
         var alanlar = ArrayList<Bolge>()                // yakalama koordinatında (takip için)
         try {
-            val sonuc = Tasks.await(tanimayici.process(InputImage.fromBitmap(bmp, 0)), 10, TimeUnit.SECONDS)
+            val (y0, y1) = serit[0] to serit[1]
+            val kirpik = y0 > 0 || y1 < bmp.height
+            val girdi = if (kirpik) Bitmap.createBitmap(bmp, 0, y0, bmp.width, y1 - y0) else bmp
+            val sonuc = try {
+                Tasks.await(tanimayici.process(InputImage.fromBitmap(girdi, 0)), 10, TimeUnit.SECONDS)
+            } finally {
+                if (kirpik) girdi.recycle()
+            }
             val balonA = balonAlani
             val balonR = Rect(balonA.sol, balonA.ust, balonA.sag, balonA.alt)
             // Önce bütün blokları topla, önbellekte olmayanların hepsini AYNI ANDA çeviriye gönder
             class Aday(val alan: Rect, val metin: String, val satir: Int)
-            val adaylar = ArrayList<Aday>()
+            val bloklar = ArrayList<Paragraf>()
             for (blok in sonuc.textBlocks) {
-                val alan = blok.boundingBox ?: continue
+                val alan = Rect(blok.boundingBox ?: continue)
+                alan.offset(0, y0)
+                // Şeridin iç kenarına değen blok yarım okunmuş olabilir: atla
+                if ((y0 > 0 && alan.top <= y0 + 3) || (y1 < bmp.height && alan.bottom >= y1 - 3)) continue
                 if (Rect.intersects(alan, balonR)) continue
                 if (mevcut != null) {
                     // Mevcut kutular karede siyah: altındaki yazı okunamaz. Bir blok kutuyla
@@ -627,9 +667,13 @@ class CeviriServisi : Service() {
                         for (i in ortusen) c[i] = true
                     }
                 }
-                val metin = satirlariBirlestir(blok.lines.map { it.text }).trim()
+                bloklar += Paragraf(alan, blok.lines.map { it.text }.filter { it.isNotBlank() }.toMutableList())
+            }
+            val adaylar = ArrayList<Aday>()
+            for (p in paragraflaraBirlestir(bloklar)) {
+                val metin = satirlariBirlestir(p.satirlar).trim()
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
-                adaylar += Aday(alan, metin, blok.lines.size)
+                adaylar += Aday(p.alan, metin, p.satirlar.size)
             }
             // Önbellektekiler (anında hazır) önce, sonra yukarıdan aşağıya
             adaylar.sortWith(compareBy({ onbellek.get(it.metin) == null }, { it.alan.top }))
@@ -645,7 +689,7 @@ class CeviriServisi : Service() {
                 val metin = aday.metin
                 val ceviri = onbellek.get(metin) ?: try {
                     gorevler[metin]?.let { Tasks.await(it, 8, TimeUnit.SECONDS) }
-                        ?.also { onbellek.put(metin, it) }
+                        ?.also { onbellek.put(metin, it); onbellekDegisti = true }
                 } catch (e: Exception) {
                     Log.w(TAG, "Çeviri hatası", e); null
                 }
@@ -676,6 +720,104 @@ class CeviriServisi : Service() {
             bmp.recycle()
         }
         yayinla(yayin, sayac, mevcut != null, kutular, alanlar, son = true)
+        if (onbellekDegisti && SystemClock.uptimeMillis() - sonKayit > 10_000) onbellegiKaydet()
+    }
+
+    /** OCR bloğu (yakalama koordinatı) ve satırları; paragraf birleştirmede büyür. */
+    private class Paragraf(var alan: Rect, val satirlar: MutableList<String>)
+
+    /**
+     * ML Kit bazen aynı paragrafı/cümleyi iki bloğa böler; yarım cümle yanlış çevrilir.
+     * Alt alta, aynı hizada, aynı yazı boyutunda ve cümlesi bitmemiş blokları birleştirir.
+     */
+    private fun paragraflaraBirlestir(bloklar: List<Paragraf>): List<Paragraf> {
+        val sirali = bloklar.sortedBy { it.alan.top }
+        val sonuc = ArrayList<Paragraf>()
+        for (b in sirali) {
+            if (b.satirlar.isEmpty()) continue
+            val bH = b.alan.height().toFloat() / b.satirlar.size
+            val hedef = sonuc.lastOrNull { p ->
+                val pH = p.alan.height().toFloat() / p.satirlar.size
+                val ortusme = minOf(p.alan.right, b.alan.right) - maxOf(p.alan.left, b.alan.left)
+                val darOlan = minOf(p.alan.width(), b.alan.width())
+                val bosluk = b.alan.top - p.alan.bottom
+                val son = p.satirlar.last().trimEnd()
+                val ilk = b.satirlar.first().trimStart()
+                val cumleBitmedi = son.isNotEmpty() && son.last() !in ".!?:;。！？…\"”»)"
+                val kucukHarfle = ilk.firstOrNull()?.isLowerCase() == true
+                ortusme > darOlan / 2 && bosluk >= -4 && bosluk <= maxOf(pH, bH) * 0.9f &&
+                    bH / pH in 0.75f..1.33f && (cumleBitmedi || kucukHarfle)
+            }
+            if (hedef != null) {
+                hedef.alan.union(b.alan)
+                hedef.satirlar += b.satirlar
+            } else {
+                sonuc += Paragraf(Rect(b.alan), b.satirlar.toMutableList())
+            }
+        }
+        return sonuc
+    }
+
+    /** Altyazı modunda çevrilen alanın üst sınırı (ekranın alt %38'i). */
+    private fun altyaziUst(h: Int) = h * 62 / 100
+
+    /** `arka` thread'i. */
+    private fun seritEkle(ust: Int, alt: Int) {
+        val y = yakalamaY.takeIf { it > 0 } ?: Int.MAX_VALUE
+        val a = ust.coerceAtLeast(0)
+        val b = alt.coerceAtMost(y)
+        if (b <= a) return
+        kirliSeritler += intArrayOf(a, b)
+        // Örtüşenleri birleştir ki liste büyümesin
+        kirliSeritler.sortBy { it[0] }
+        val birlesik = ArrayList<IntArray>()
+        for (s in kirliSeritler) {
+            val son = birlesik.lastOrNull()
+            if (son != null && s[0] <= son[1]) son[1] = maxOf(son[1], s[1]) else birlesik += s.copyOf()
+        }
+        kirliSeritler.clear(); kirliSeritler += birlesik
+    }
+
+    /** `arka` thread'i. Sayfa dy kaydı: eski şeritler de kayar, kenardan yeni bir şerit girer. */
+    private fun seritleriKaydir(dy: Int, h: Int) {
+        val eski = kirliSeritler.map { intArrayOf(it[0] + dy, it[1] + dy) }
+        kirliSeritler.clear()
+        for (s in eski) seritEkle(s[0], s[1])
+        // Sabit alt menü/üst başlık olabileceği için kenardan biraz daha geniş bir şerit
+        val pay = h / 5 + 32
+        if (dy < 0) seritEkle(h + dy - pay, h) else if (dy > 0) seritEkle(0, dy + pay)
+    }
+
+    /** `isci` thread'i. */
+    private fun onbellegiYukle(dosya: java.io.File) {
+        try {
+            if (!dosya.exists()) return
+            dosya.forEachLine(Charsets.UTF_8) { satir ->
+                val i = satir.indexOf('\t')
+                if (i > 0) onbellek.put(satir.substring(0, i), satir.substring(i + 1))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Önbellek okunamadı", e)
+        }
+    }
+
+    /** `isci` thread'i. En eskiden en yeniye yazılır ki yüklerken sıra korunsun. */
+    private fun onbellegiKaydet() {
+        val dosya = onbellekDosyasi ?: return
+        onbellekDegisti = false
+        sonKayit = SystemClock.uptimeMillis()
+        try {
+            val gecici = java.io.File(dosya.path + ".tmp")
+            gecici.bufferedWriter(Charsets.UTF_8).use { w ->
+                for ((k, v) in onbellek.snapshot()) {
+                    if (k.any { it == '\t' || it == '\n' } || v.any { it == '\t' || it == '\n' }) continue
+                    w.write(k); w.write("\t"); w.write(v); w.write("\n")
+                }
+            }
+            gecici.renameTo(dosya)
+        } catch (e: Exception) {
+            Log.w(TAG, "Önbellek kaydedilemedi", e)
+        }
     }
 
     /**
@@ -699,7 +841,13 @@ class CeviriServisi : Service() {
                 return@post
             }
             var eski = nesil
+            if (!y.ilkUygulandi) {
+                // Bu tarama ekranın güncel halini okudu: okunması gereken şerit kalmadı
+                y.ilkUygulandi = true
+                kirliSeritler.clear()
+            }
             if (sil != null && sil.size == aktif.size && sil.any { it }) {
+                for (i in aktif.indices) if (sil[i]) seritEkle(aktif[i].ust - 16, aktif[i].alt + 16)
                 val kalan = aktif.indices.filter { !sil[it] }
                 val kalanAlan = kalan.map { aktif[it] }
                 val kalanRenk = kalan.map { aktifRenk[it] }
@@ -951,6 +1099,7 @@ class CeviriServisi : Service() {
             arkaThread.quitSafely()
         }
         isci.execute {
+            if (onbellekDegisti) onbellegiKaydet()
             if (::tanimayici.isInitialized) tanimayici.close()
             if (::cevirmen.isInitialized) cevirmen.close()
         }

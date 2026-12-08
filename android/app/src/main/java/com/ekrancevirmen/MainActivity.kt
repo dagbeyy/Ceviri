@@ -28,12 +28,14 @@ class MainActivity : Activity() {
 
     private companion object {
         const val IZIN_EKRAN = 10
+        val ALANLAR = listOf("Tüm ekran" to "tum", "Altyazı (sadece alt kısım)" to "alt")
         val ARALIKLAR = listOf("Hızlı (0.3 sn)" to 300L, "Normal (0.6 sn)" to 600L, "Pil dostu (1.5 sn)" to 1500L)
     }
 
     private lateinit var kaynakSecici: Spinner
     private lateinit var hedefSecici: Spinner
     private lateinit var aralikSecici: Spinner
+    private lateinit var alanSecici: Spinner
     private lateinit var baslatButonu: Button
     private lateinit var durum: TextView
     private var varsayilanRenk = 0
@@ -79,6 +81,11 @@ class MainActivity : Activity() {
         aralikSecici.setSelection(ARALIKLAR.indexOfFirst { it.second == prefs.getLong("aralik_ms", 600L) }.coerceAtLeast(0))
         kok.addView(aralikSecici)
 
+        kok.addView(baslik("Çevrilecek alan"))
+        alanSecici = secici(ALANLAR.map { it.first })
+        alanSecici.setSelection(ALANLAR.indexOfFirst { it.second == prefs.getString("alan", "tum") }.coerceAtLeast(0))
+        kok.addView(alanSecici)
+
         baslatButonu = Button(this).apply {
             textSize = 17f
             setOnClickListener { if (CeviriServisi.calisiyor) durdur() else baslat() }
@@ -100,6 +107,7 @@ class MainActivity : Activity() {
                 "• Çevirmek istediğin uygulamayı aç; ekranın kenarında yuvarlak bir balon çıkar.\n" +
                 "• Balona dokun: canlı çeviri açılır/kapanır (mavi = açık).\n" +
                 "• Bir çeviri kutusuna dokunursan çeviriler 3 saniye gizlenir; alttaki butona basabilirsin.\n" +
+                "• Video/dizi izlerken \"Altyazı\" alanını seç: sadece alttaki yazılar çevrilir, daha hızlı ve pil dostu.\n" +
                 "• Balonu sürükleyerek taşıyabilirsin. Uzun basarsan uygulama kapanır."
             textSize = 14f; alpha = 0.75f
             setPadding(0, p * 2, 0, 0)
@@ -141,6 +149,7 @@ class MainActivity : Activity() {
             .putString("kaynak", kaynak.kod)
             .putString("hedef", hedef.kod)
             .putLong("aralik_ms", ARALIKLAR[aralikSecici.selectedItemPosition].second)
+            .putString("alan", ALANLAR[alanSecici.selectedItemPosition].second)
             .apply()
 
         // 1) Diğer uygulamaların üstünde gösterme izni
