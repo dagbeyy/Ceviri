@@ -36,6 +36,8 @@ class MainActivity : Activity() {
     private lateinit var aralikSecici: Spinner
     private lateinit var baslatButonu: Button
     private lateinit var durum: TextView
+    private lateinit var opakDurum: TextView
+    private lateinit var opakButonu: Button
     private var varsayilanRenk = 0
 
     private val prefs by lazy { getSharedPreferences("ayarlar", MODE_PRIVATE) }
@@ -79,6 +81,15 @@ class MainActivity : Activity() {
         aralikSecici.setSelection(ARALIKLAR.indexOfFirst { it.second == prefs.getLong("aralik", 1000L) }.coerceAtLeast(0))
         kok.addView(aralikSecici)
 
+        kok.addView(baslik("Tam opak çeviri kutuları (önerilen)"))
+        opakDurum = TextView(this).apply { textSize = 14f; alpha = 0.8f }
+        kok.addView(opakDurum)
+        opakButonu = Button(this).apply {
+            text = "Erişilebilirlik ayarlarını aç"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+        kok.addView(opakButonu)
+
         baslatButonu = Button(this).apply {
             textSize = 17f
             setOnClickListener { if (CeviriServisi.calisiyor) durdur() else baslat() }
@@ -117,6 +128,17 @@ class MainActivity : Activity() {
     }
 
     private fun arayuzuGuncelle(mesaj: String? = null) {
+        if (KatmanErisimServisi.ornek != null) {
+            opakDurum.text = "Açık ✓ Çeviri kutuları tamamen opak, alttaki yazı görünmez."
+            opakButonu.visibility = android.view.View.GONE
+        } else {
+            opakDurum.text = "Kapalıyken Android kuralı yüzünden kutular %80 opak olur ve alttaki yazı " +
+                "hafifçe görünür. Açmak için: Erişilebilirlik → Yüklü uygulamalar → \"Ekran Çevirmen – opak " +
+                "çeviri katmanı\" → Aç.\n\nAyar gri ve açılmıyorsa: Ayarlar → Uygulamalar → Ekran Çevirmen → " +
+                "sağ üstteki ⋮ → \"Kısıtlı ayarlara izin ver\", sonra tekrar dene.\n\nBu servis ekrandaki " +
+                "içeriği okumaz; sadece kutuları opak çizmek için kullanılır."
+            opakButonu.visibility = android.view.View.VISIBLE
+        }
         val acik = CeviriServisi.calisiyor
         baslatButonu.text = if (acik) "Durdur" else "Canlı çeviriyi başlat"
         baslatButonu.isEnabled = true

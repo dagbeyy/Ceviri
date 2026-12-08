@@ -1,0 +1,154 @@
+package com.ekrancevirmen
+
+import java.nio.ByteBuffer
+import kotlin.math.abs
+
+/** Ekran koordinatında dikdörtgen (Android'den bağımsız, test edilebilsin diye). */
+data class Bolge(val sol: Int, val ust: Int, val sag: Int, val alt: Int) {
+    fun kaydir(dy: Int) = Bolge(sol, ust + dy, sag, alt + dy)
+    fun genislet(px: Int) = Bolge(sol - px, ust - px, sag + px, alt + px)
+    fun genisletDikey(px: Int, dikey: Int) = Bolge(sol - px, ust - dikey, sag + px, alt + dikey)
+}
+
+/**
+ * Bir karenin özeti: her piksel satırı için [SUTUN] adet hücrenin ortalama parlaklığı.
+ * -1 = maskelenmiş hücre (üstünde bizim çeviri kutumuz var, hesaba katma).
+ */
+class Profil(val genislik: Int, val yukseklik: Int, val veri: IntArray)
+
+/**
+ * İki ardışık kareyi karşılaştırıp ekranın dikey olarak ne kadar kaydığını bulur.
+ * Böylece çeviri kutuları yazıyla birlikte hareket ettirilebilir.
+ */
+object KaydirmaTakipcisi {
+    const val SUTUN = 24
+    private const val ADIM_X = 6
+    /** Bu kadar parlaklık farkı olan hücre "değişmiş" sayılır (0-255). */
+    private const val FARK_ESIK = 24
+
+    enum class Tur {
+        /** Görünür bir değişiklik yok (ya da sadece bizim kutularımız değişti). */
+        AYNI,
+        /** Yerinde küçük değişim: altyazı, oyun içi yazı… Kutular yerinde kalır, yeniden taranır. */
+        KUCUK_DEGISIM,
+        /** Ekran kaydı: kutular dy kadar taşınır. */
+        KAYDI,
+        /** Bambaşka bir ekran: kutular silinir, yeniden taranır. */
+        SAHNE_DEGISTI,
+    }
+
+    class Sonuc(val tur: Tur, val dy: Int, val hareketli: BooleanArray)
+
+    fun profilCikar(
+        tampon: ByteBuffer, w: Int, h: Int, satirAdim: Int, pikselAdim: Int, maske: List<Bolge>,
+    ): Profil {
+        val hucre = (w + SUTUN - 1) / SUTUN
+        val veri = IntArray(h * SUTUN)
+        val kapali = BooleanArray(SUTUN)
+        for (y in 0 until h) {
+            kapali.fill(false)
+            for (m in maske) {
+                if (y < m.ust || y >= m.alt || m.sag <= 0 || m.sol >= w) continue
+                val c0 = (m.sol.coerceAtLeast(0)) / hucre
+                val c1 = ((m.sag - 1).coerceAtMost(w - 1)) / hucre
+                for (c in c0..c1) kapali[c] = true
+            }
+            val satir = y * satirAdim
+            for (c in 0 until SUTUN) {
+                if (kapali[c]) { veri[y * SUTUN + c] = -1; continue }
+                var toplam = 0
+                var n = 0
+                var x = c * hucre + ADIM_X / 2
+                val son = minOf(w, (c + 1) * hucre)
+                while (x < son) {
+                    val i = satir + x * pikselAdim
+                    val r = tampon.get(i).toInt() and 0xFF
+                    val g = tampon.get(i + 1).toInt() and 0xFF
+                    val b = tampon.get(i + 2).toInt() and 0xFF
+                    toplam += (r + 2 * g + b) shr 2
+                    n++
+                    x += ADIM_X
+                }
+                veri[y * SUTUN + c] = if (n > 0) toplam / n else -1
+            }
+        }
+        return Profil(w, h, veri)
+    }
+
+    private class Skor(val fark: Double, val farkliOran: Double, val n: Int)
+
+    /** simdiki[y] ile onceki[y - dy] karşılaştırılır (içerik dy kadar aşağı kaydıysa eşleşir). */
+    private fun skor(a: Profil, b: Profil, dy: Int, y0: Int, y1: Int, satirAtla: Int): Skor {
+        var toplam = 0L
+        var n = 0
+        var farkli = 0
+        val bas = maxOf(y0, dy, 0)
+        val son = minOf(y1, b.yukseklik, a.yukseklik + dy)
+        var y = bas
+        while (y < son) {
+            val ib = y * SUTUN
+            val ia = (y - dy) * SUTUN
+            for (c in 0 until SUTUN) {
+                val vb = b.veri[ib + c]
+                val va = a.veri[ia + c]
+                if (vb < 0 || va < 0) continue
+                val d = abs(vb - va)
+                toplam += d
+                n++
+                if (d > FARK_ESIK) farkli++
+            }
+            y += satirAtla
+        }
+        return if (n == 0) Skor(255.0, 1.0, 0) else Skor(toplam.toDouble() / n, farkli.toDouble() / n, n)
+    }
+
+    /**
+     * @param kutular önceki karedeki çeviri kutularının yerleri. Her biri için kaydı mı
+     *   (liste içeriği) yoksa sabit mi kaldı (üst başlık, alt menü) ayrı ayrı karar verilir.
+     */
+    fun karsilastir(a: Profil, b: Profil, kutular: List<Bolge>): Sonuc {
+        val bos = BooleanArray(kutular.size)
+        if (a.genislik != b.genislik || a.yukseklik != b.yukseklik) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos)
+        val h = b.yukseklik
+
+        val s0 = skor(a, b, 0, 0, h, 1)
+        if (s0.n == 0 || s0.farkliOran < 0.003) return Sonuc(Tur.AYNI, 0, bos)
+
+        // 1) Kaba arama: 4 piksel adımla, satır atlayarak (hızlı)
+        val maxD = h / 3
+        val minN = s0.n / 4
+        var kabaD = 0
+        var kabaFark = Double.MAX_VALUE
+        var d = -maxD
+        while (d <= maxD) {
+            val s = skor(a, b, d, 0, h, 6)
+            if (s.n * 6 >= minN && s.fark < kabaFark) { kabaFark = s.fark; kabaD = d }
+            d += 4
+        }
+        // 2) İnce arama: kaba sonucun çevresinde 1 piksel hassasiyetle
+        var dy = kabaD
+        var iyi = skor(a, b, kabaD, 0, h, 1)
+        for (dd in kabaD - 3..kabaD + 3) {
+            if (dd == kabaD) continue
+            val s = skor(a, b, dd, 0, h, 1)
+            if (s.n >= minN && s.fark < iyi.fark) { iyi = s; dy = dd }
+        }
+
+        // Kayma yoksa ya da kaymış hali belirgin şekilde daha iyi eşleşmiyorsa: yerinde değişim
+        if (dy == 0 || iyi.fark >= s0.fark * 0.7) {
+            return Sonuc(if (s0.farkliOran > 0.25) Tur.SAHNE_DEGISTI else Tur.KUCUK_DEGISIM, 0, bos)
+        }
+        if (iyi.farkliOran > 0.15) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos)
+
+        // 3) Her kutu için: çevresi kayarak mı yoksa yerinde durarak mı daha iyi eşleşiyor?
+        val hareketli = BooleanArray(kutular.size) { i ->
+            val k = kutular[i]
+            val y0 = (minOf(k.ust, k.ust + dy) - 24).coerceAtLeast(0)
+            val y1 = (maxOf(k.alt, k.alt + dy) + 24).coerceAtMost(h)
+            val sk = skor(a, b, dy, y0, y1, 1)
+            val ss = skor(a, b, 0, y0, y1, 1)
+            if (sk.n < 20 || ss.n < 20) true else sk.fark <= ss.fark
+        }
+        return Sonuc(Tur.KAYDI, dy, hareketli)
+    }
+}

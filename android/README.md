@@ -8,6 +8,9 @@ Herhangi bir uygulamada (oyun, Instagram, manga, video) ekrandaki yazıyı **can
   - **Dokun:** canlı çeviri aç/kapat (mavi = açık)
   - **Sürükle:** taşı
   - **Uzun bas:** uygulamayı kapat
+- **Kaydırınca çeviriler yazıyla birlikte kayar.** Ekran durunca yeni gelen yazılar taranır.
+  Sabit başlık ve alt menüdeki çeviriler yerinde kalır.
+- Çeviri kutuları orijinal arka plan renginde çizilir, sayfanın bir parçası gibi durur.
 - Ekran değişmediği sürece tekrar taramaz, pil dostu.
 - Okunabilen diller: Latin alfabeli diller (İngilizce, Almanca, Fransızca…), Japonca, Korece, Çince, Hintçe.
   Hedef: Türkçe, İngilizce, Rusça, Arapça ve daha fazlası.
@@ -34,9 +37,15 @@ Ya da USB hata ayıklama açıkken: `adb install app-debug.apk`
 3. Ekran paylaşımında **Tüm ekran**'ı seç (tek uygulama seçersen koordinatlar kayabilir).
 4. Çevirmek istediğin uygulamayı aç.
 
+### Tam opak kutular (önerilen)
+Android 12+ normal katmanları %80 opaklıkla sınırlıyor, alttaki yazı hafifçe görünür.
+Uygulamadaki **Erişilebilirlik ayarlarını aç** butonuna bas → *Ekran Çevirmen – opak çeviri katmanı* → Aç.
+Gri görünüyorsa: Ayarlar → Uygulamalar → Ekran Çevirmen → ⋮ → *Kısıtlı ayarlara izin ver*.
+Bu servis ekrandaki içeriği okumaz, sadece kutuları opak çizmek için kullanılır.
+
 ## Bilinen sınırlar
 
-- Taranırken çeviri katmanı ~0.1 sn kaybolur (temiz görüntü almak için). Sürekli hareket eden
-  ekranlarda (video) bu hafif bir yanıp sönme gibi görünür; "Pil dostu" hız bunu azaltır.
-- Android 12+ güvenlik kuralı yüzünden çeviri kutuları %80 opaklıkta (yoksa alttaki uygulamaya dokunamazsın).
+- Taranırken çeviri katmanı ~0.1 sn kaybolur (temiz görüntü almak için). Kaydırma sırasında tarama
+  yapılmaz, sadece ekran durunca; ama video gibi yerinde değişen ekranlarda hafif yanıp sönme olur.
+- Sadece dikey kaydırma takip edilir; yatay kayan alanlarda (karuseller) çeviri, ekran durunca yenilenir.
 - Kiril (Rusça) ve Arap alfabesi **okunamaz** (ML Kit desteklemiyor), ama bu dillere çevrilebilir.

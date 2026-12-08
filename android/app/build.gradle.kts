@@ -40,4 +40,6 @@ dependencies {
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
     // Çeviri (dil paketi bir kez indirilir, sonra internetsiz çalışır)
     implementation("com.google.mlkit:translate:17.0.3")
+
+    testImplementation("junit:junit:4.13.2")
 }

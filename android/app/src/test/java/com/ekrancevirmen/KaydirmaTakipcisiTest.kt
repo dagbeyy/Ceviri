@@ -1,0 +1,122 @@
+package com.ekrancevirmen
+
+import com.ekrancevirmen.KaydirmaTakipcisi.Tur
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.ByteBuffer
+import kotlin.random.Random
+
+class KaydirmaTakipcisiTest {
+    private val w = 1080
+    private val h = 2400
+    private val ust = 200   // sabit başlık
+    private val alt = 150   // sabit alt menü
+
+    /** Beyaz zemin üstünde rastgele "yazı satırları" olan uzun bir sayfa. */
+    private fun sayfa(tohum: Int, uzunluk: Int): Array<IntArray> {
+        val r = Random(tohum)
+        val s = Array(uzunluk) { IntArray(w) { 245 } }
+        var y = 20
+        while (y < uzunluk - 40) {
+            val satirH = 24 + r.nextInt(16)
+            var x = 40
+            while (x < w - 80) {
+                val kelime = 30 + r.nextInt(120)
+                val renk = r.nextInt(80)
+                for (yy in y until minOf(uzunluk, y + satirH)) for (xx in x until minOf(w, x + kelime))
+                    if ((xx * 7 + yy * 3) % 5 != 0) s[yy][xx] = renk
+                x += kelime + 15 + r.nextInt(20)
+            }
+            y += satirH + 18 + r.nextInt(30)
+        }
+        return s
+    }
+
+    /** Sayfanın `kayma` konumundan görünen ekran: üstte sabit başlık, altta sabit menü. */
+    private fun ekran(sayfa: Array<IntArray>, kayma: Int, baslik: Array<IntArray>): ByteBuffer {
+        val b = ByteBuffer.allocate(w * h * 4)
+        for (y in 0 until h) {
+            val satir = when {
+                y < ust -> baslik[y]
+                y >= h - alt -> baslik[y - (h - alt) + 20]
+                else -> sayfa[y + kayma]
+            }
+            for (x in 0 until w) {
+                val v = satir[x].toByte()
+                val i = (y * w + x) * 4
+                b.put(i, v); b.put(i + 1, v); b.put(i + 2, v); b.put(i + 3, -1)
+            }
+        }
+        return b
+    }
+
+    private fun profil(b: ByteBuffer, maske: List<Bolge> = emptyList()) =
+        KaydirmaTakipcisi.profilCikar(b, w, h, w * 4, 4, maske)
+
+    private val sayfa = sayfa(1, 6000)
+    private val baslik = sayfa(99, 400)
+
+    @Test fun ayniEkranAyniCikar() {
+        val a = profil(ekran(sayfa, 500, baslik))
+        val b = profil(ekran(sayfa, 500, baslik))
+        assertEquals(Tur.AYNI, KaydirmaTakipcisi.karsilastir(a, b, emptyList()).tur)
+    }
+
+    @Test fun asagiKaydirmaBulunur() {
+        for (dy in listOf(3, 37, 137, 412)) {
+            val a = profil(ekran(sayfa, 1000, baslik))
+            val b = profil(ekran(sayfa, 1000 + dy, baslik)) // içerik yukarı kayar
+            val s = KaydirmaTakipcisi.karsilastir(a, b, emptyList())
+            assertEquals("dy=$dy", Tur.KAYDI, s.tur)
+            assertEquals("dy=$dy", -dy, s.dy)
+        }
+    }
+
+    @Test fun yukariKaydirmaBulunur() {
+        val a = profil(ekran(sayfa, 1000, baslik))
+        val b = profil(ekran(sayfa, 1000 - 250, baslik))
+        val s = KaydirmaTakipcisi.karsilastir(a, b, emptyList())
+        assertEquals(Tur.KAYDI, s.tur)
+        assertEquals(250, s.dy)
+    }
+
+    @Test fun sabitBaslikKaymaz_icerikKayar() {
+        val baslikKutusu = Bolge(300, 60, 800, 120)
+        val icerikKutusu = Bolge(100, 1200, 900, 1300)
+        val maske = listOf(baslikKutusu.genislet(12), icerikKutusu.genislet(12))
+        val a = profil(ekran(sayfa, 1000, baslik), maske)
+        val b = profil(ekran(sayfa, 1100, baslik), maske)
+        val s = KaydirmaTakipcisi.karsilastir(a, b, listOf(baslikKutusu, icerikKutusu))
+        assertEquals(Tur.KAYDI, s.tur)
+        assertEquals(-100, s.dy)
+        assertFalse("başlık sabit kalmalı", s.hareketli[0])
+        assertTrue("içerik kaymalı", s.hareketli[1])
+    }
+
+    @Test fun bambaskaSayfaSahneDegisimi() {
+        val a = profil(ekran(sayfa, 1000, baslik))
+        val b = profil(ekran(sayfa(7, 6000), 1000, sayfa(8, 400)))
+        assertEquals(Tur.SAHNE_DEGISTI, KaydirmaTakipcisi.karsilastir(a, b, emptyList()).tur)
+    }
+
+    @Test fun maskelenmisAlandakiDegisimGormezdenGelinir() {
+        val kutu = Bolge(100, 800, 1000, 1000)
+        val b1 = ekran(sayfa, 1000, baslik)
+        val b2 = ekran(sayfa, 1000, baslik)
+        for (y in 800 until 1000) for (x in 100 until 1000) b2.put((y * w + x) * 4 + 1, 0) // kutu çizildi
+        val a = profil(b1, listOf(kutu.genislet(12)))
+        val b = profil(b2, listOf(kutu.genislet(12)))
+        assertEquals(Tur.AYNI, KaydirmaTakipcisi.karsilastir(a, b, listOf(kutu)).tur)
+    }
+
+    @Test fun kucukYerindeDegisim() {
+        val b1 = ekran(sayfa, 1000, baslik)
+        val b2 = ekran(sayfa, 1000, baslik)
+        // altyazı gibi bir satır değişti
+        for (y in 1800 until 1850) for (x in 200 until 900) b2.put((y * w + x) * 4 + 1, if (x % 9 < 4) 0 else -1)
+        val s = KaydirmaTakipcisi.karsilastir(profil(b1), profil(b2), emptyList())
+        assertEquals(Tur.KUCUK_DEGISIM, s.tur)
+    }
+}
