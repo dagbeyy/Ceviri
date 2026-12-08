@@ -41,6 +41,7 @@ import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognizer
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -154,6 +155,8 @@ class CeviriServisi : Service() {
     private var satirAyirici = " "
     private var hedefDil: Locale = Locale.ROOT
     private var kaynakDil: Locale = Locale.ROOT
+    /** İngilizce kaynak için yazım düzeltici (sözlük açılışta arka planda yüklenir). */
+    @Volatile private var duzeltici: YazimDuzeltici? = null
     private val onbellek = LruCache<String, String>(3000)
     /** Çeviriler telefona kaydedilir: uygulama kapanıp açılsa da tekrar çevrilmez. */
     private var onbellekDosyasi: java.io.File? = null
@@ -231,6 +234,12 @@ class CeviriServisi : Service() {
         val dosya = java.io.File(filesDir, "onbellek2_${kaynak.kod}_${hedef.kod}.tsv")
         onbellekDosyasi = dosya
         isci.execute { onbellegiYukle(dosya) }
+        duzeltici = null
+        if (kaynak.kod == "en") isci.execute {
+            duzeltici = try {
+                assets.open("sozluk_en.txt").bufferedReader().use { YazimDuzeltici.oku(it) }
+            } catch (e: Exception) { Log.w(TAG, "Sözlük okunamadı", e); null }
+        }
         hedefDil = Locale.forLanguageTag(hedef.kod)
         kaynakDil = Locale.forLanguageTag(kaynak.kod)
         cevirmen = Translation.getClient(
@@ -766,9 +775,9 @@ class CeviriServisi : Service() {
                 if (iyi.isEmpty() || iyi.size * 2 < blok.lines.size) continue
                 // Çizgi roman/manga fontlarında güven düşük çıkar ama okuma doğrudur. Düşük güvende
                 // kelimelere bak: gerçek kelimelere benziyorsa çevir, karmaşıksa atla.
+                val satirlar = iyi.map { duzelt(yazimiDuzelt(it)) }.toMutableList()
                 val ortGuven = iyi.map { it.confidence }.average()
-                if (ortGuven < 0.65 && !kelimeyeBenziyor(iyi.joinToString(" ") { it.text })) continue
-                val satirlar = iyi.map { duzelt(it.text) }.toMutableList()
+                if (ortGuven < 0.65 && !kelimeyeBenziyor(satirlar.joinToString(" "))) continue
                 if (iyi.size == blok.lines.size) {
                     bloklar += Paragraf(alan, satirlar)
                 } else {
@@ -931,6 +940,16 @@ class CeviriServisi : Service() {
         }
         // Kelime başındaki | çoğunlukla I'dır
         return sb.toString().replace(Regex("(?<![\\p{L}\\d])\\|(?=\\p{L})"), "I").replace(Regex("\\s{2,}"), " ")
+    }
+
+    /**
+     * OCR satırını kelime kelime düzeltir. Okuma motorunun emin olmadığı kelimelerde daha
+     * cesur düzeltme yapılır ("FCHTTNG" → "FIGHTING"), emin olduklarında sadece harf karışıklığı.
+     */
+    private fun yazimiDuzelt(satir: Text.Line): String {
+        val d = duzeltici ?: return satir.text
+        if (satir.elements.isEmpty()) return d.duzelt(satir.text, satir.confidence < 0.9f)
+        return satir.elements.joinToString(" ") { e -> d.duzelt(e.text, e.confidence < 0.85f) }
     }
 
     /**

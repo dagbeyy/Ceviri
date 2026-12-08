@@ -1,0 +1,50 @@
+package com.ekrancevirmen
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+
+class YazimDuzelticiTest {
+
+    private val d by lazy {
+        YazimDuzeltici.oku(File("src/main/assets/sozluk_en.txt").bufferedReader())
+    }
+
+    @Test fun mangaFontuHatalari() {
+        assertEquals("THIS", d.duzelt("THLS"))
+        assertEquals("FIGHTING", d.duzelt("FCHTTNG"))
+        assertEquals("ATTENTION", d.duzelt("ATTTONTTON"))
+    }
+
+    @Test fun ekrandakiCumle() {
+        assertEquals(
+            "ATTENTION, PLAYERS! THIS IS A WARNING! STOP FIGHTING IMMEDIATELY!",
+            d.duzelt("ATTTONTTON, PLAYERS / THLS IS A WARNING! STOP FCHTTNG IMMEDIATELY!"),
+        )
+    }
+
+    @Test fun dogruKelimelereDokunulmaz() {
+        val s = "Is that what matters right now?! I don't think so, it's fine."
+        assertEquals(s, d.duzelt(s))
+    }
+
+    @Test fun rakamlaraVeKisaKelimelereDokunulmaz() {
+        assertEquals("Level 42 HP 300", d.duzelt("Level 42 HP 300"))
+    }
+
+    @Test fun eminOlunanOkumadaSadeceKucukDuzeltme() {
+        assertEquals("THIS", d.duzelt("THLS", supheli = false))
+        // Uzak düzeltme emin olunan okumada yapılmaz (özel isim olabilir)
+        assertEquals("ATTTONTTON", d.duzelt("ATTTONTTON", supheli = false))
+    }
+
+    @Test fun ozelIsimlerVeKisaltmalarBozulmaz() {
+        val s = "NARUTO AND SASUKE, LUFFY! DONT GO, HP IS LOW"
+        assertEquals(s, d.duzelt(s))
+    }
+
+    @Test fun buyukKucukHarfKorunur() {
+        assertEquals("This", d.duzelt("Thls"))
+        assertEquals("this", d.duzelt("thls"))
+    }
+}
