@@ -43,7 +43,7 @@ class CeviriKatmani(
     )
 
     private companion object {
-        const val EN_FAZLA_KUTU = 40
+        const val EN_FAZLA_KUTU = 150
         /**
          * Ekran görüntüsü + ölçüm + pencere taşıma gecikmesi (yaklaşık 3 ekran karesi).
          * Kutular bu kadar ileriye tahmin edilerek yazıyla aynı anda görünür.
@@ -82,6 +82,10 @@ class CeviriKatmani(
 
     fun icerikVar() = gruplar.isNotEmpty()
 
+    /** Pencerelerimiz en son ne zaman eklendi/kaldırıldı/gösterildi (SystemClock.uptimeMillis). */
+    @Volatile var sonDegisim = 0L
+        private set
+
     /**
      * Gizli kutular: pencere tamamen saydam (alpha 0) ve dokunmaları geçiriyor. Sadece
      * View'i gizlemek yetmez: pencere dokunmayı yine yutar ve güvenli pencere ekran
@@ -90,6 +94,7 @@ class CeviriKatmani(
     fun gorunurYap(g: Boolean) {
         if (g == gorunur) return
         gorunur = g
+        sonDegisim = SystemClock.uptimeMillis()
         for (k in gruplar) {
             gorunurlukUygula(k)
             runCatching { wm.updateViewLayout(k, k.params) }
@@ -137,6 +142,7 @@ class CeviriKatmani(
         kutular = kutular + yeni
         alanlar = alanlar + Array(yeni.size) { yeni[it].alan }
         hareketli = hareketli + BooleanArray(yeni.size) { true }
+        sonDegisim = SystemClock.uptimeMillis()
         gruplaVeEkle((bas until kutular.size).toList())
     }
 
@@ -207,6 +213,7 @@ class CeviriKatmani(
 
     /** Kutuları paragraf gruplarına ayırıp her grup için bir pencere aç. */
     private fun yenidenKur() {
+        sonDegisim = SystemClock.uptimeMillis()
         temizle()
         gruplaVeEkle(kutular.indices.toList())
     }

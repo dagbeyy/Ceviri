@@ -156,7 +156,7 @@ object KaydirmaTakipcisi {
 
         val s0 = skor(a, b, 0, 0, h, 1)
         // Karşılaştırılabilecek hücre çok azsa tahmin yürütme
-        if (s0.n < h * SUTUN / 20) return Sonuc(Tur.BILINMIYOR, 0, bos, hepsi)
+        if (s0.n < h * SUTUN / 40) return Sonuc(Tur.BILINMIYOR, 0, bos, hepsi)
         if (s0.farkliOran < 0.003) return Sonuc(Tur.AYNI, 0, bos, bos)
 
         // Sadece DEĞİŞEN satırlara bak: sabit başlık/menü her zaman "kayma yok" der ve

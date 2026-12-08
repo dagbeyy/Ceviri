@@ -332,10 +332,15 @@ class CeviriServisi : Service() {
         if (onceki == null) return
 
         val s = KaydirmaTakipcisi.karsilastir(onceki, profil, aktif, sonDy)
+        // Yedek modda kutularımız ekran görüntüsünde görünür: az önce kutu eklediysek/gizlediysek
+        // ya da gösterdiysek oluşan küçük farklar bizden kaynaklıdır, yeniden tarama sebebi değil.
+        // (Yoksa çok yazılı ekranda tara → göster → "değişti" → tara döngüsü: sürekli yanıp sönme.)
+        val kendiDegisimimiz = guvenliMod != true && ::katman.isInitialized &&
+            simdi - katman.sonDegisim < 250
         sonDy = if (s.tur == Tur.KAYDI) s.dy else 0
         when (s.tur) {
             Tur.AYNI -> Unit
-            Tur.KUCUK_DEGISIM -> {
+            Tur.KUCUK_DEGISIM -> if (!kendiDegisimimiz) {
                 if (kirli == 0) kirli = 1
                 bayatlariSil(s.bayat, simdi)
             }
@@ -358,7 +363,7 @@ class CeviriServisi : Service() {
                 val hareketli = s.hareketli
                 val dy = (s.dy * olcek).toInt()
                 ana.post { katman.konumlariGuncelle(n, kopya, hareketli, dy, simdi) }
-                bayatlariSil(s.bayat, simdi)
+                if (!kendiDegisimimiz) bayatlariSil(s.bayat, simdi)
             }
             Tur.SAHNE_DEGISTI, Tur.BILINMIYOR -> {
                 hareketSayaci++
@@ -577,10 +582,17 @@ class CeviriServisi : Service() {
         return Bitmap.createBitmap(ham, 0, 0, kare.width, kare.height).also { ham.recycle() }
     }
 
+    /** Bir taramanın sonuçları parça parça ekrana gönderilirken ortak durum. */
+    private class Yayin(var beklenenNesil: Int) {
+        @Volatile var iptal = false
+        var ilkYapildi = false
+    }
+
     /** `isci` thread'i: OCR + çeviri + renk örnekleme. */
     private fun analizEt(bmp: Bitmap, sayac: Int, mevcut: List<Rect>? = null, mevcutNesil: Int = 0) {
-        val kutular = ArrayList<CeviriKatmani.Kutu>()   // ekran koordinatında (katman için)
-        val alanlar = ArrayList<Bolge>()                // yakalama koordinatında (takip için)
+        val yayin = Yayin(mevcutNesil)
+        var kutular = ArrayList<CeviriKatmani.Kutu>()   // ekran koordinatında (katman için)
+        var alanlar = ArrayList<Bolge>()                // yakalama koordinatında (takip için)
         try {
             val sonuc = Tasks.await(tanimayici.process(InputImage.fromBitmap(bmp, 0)), 10, TimeUnit.SECONDS)
             val balonA = balonAlani
@@ -596,80 +608,94 @@ class CeviriServisi : Service() {
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
                 adaylar += Aday(alan, metin, blok.lines.size)
             }
+            // Önbellektekiler (anında hazır) önce, sonra yukarıdan aşağıya
+            adaylar.sortWith(compareBy({ onbellek.get(it.metin) == null }, { it.alan.top }))
             val gorevler = adaylar.associate { a ->
                 a.metin to (if (onbellek.get(a.metin) == null) cevirmen.translate(a.metin) else null)
             }
 
+            // Çok yazı varsa hepsinin bitmesini bekleme: hazır olanları parça parça göster
+            var sonYayin = SystemClock.uptimeMillis()
             for (aday in adaylar) {
+                if (yayin.iptal) break
                 val alan = aday.alan
                 val metin = aday.metin
                 val ceviri = onbellek.get(metin) ?: try {
-                    gorevler[metin]?.let { Tasks.await(it, 5, TimeUnit.SECONDS) }
+                    gorevler[metin]?.let { Tasks.await(it, 8, TimeUnit.SECONDS) }
                         ?.also { onbellek.put(metin, it) }
                 } catch (e: Exception) {
                     Log.w(TAG, "Çeviri hatası", e); null
-                } ?: continue
-
-                // Zaten hedef dilde olan yazıların üstünü kapatma
-                if (ceviri.equals(metin, ignoreCase = true)) continue
-
-                val arkaRenk = arkaPlanRengi(bmp, alan)
-                val yaziRenk = yaziRengi(bmp, alan, arkaRenk)
-                val b = Bolge(alan.left, alan.top, alan.right, alan.bottom)
-                alanlar += b
-                kutular += CeviriKatmani.Kutu(
-                    alan = ekrana(b),
-                    metin = buyukKucukUyarla(metin, ceviri),
-                    arkaRenk = arkaRenk,
-                    yaziRenk = yaziRenk,
-                    satirSayisi = aday.satir,
-                )
+                }
+                if (ceviri != null && !ceviri.equals(metin, ignoreCase = true)) {
+                    // (Zaten hedef dilde olan yazıların üstünü kapatma)
+                    val arkaRenk = arkaPlanRengi(bmp, alan)
+                    val yaziRenk = yaziRengi(bmp, alan, arkaRenk)
+                    val b = Bolge(alan.left, alan.top, alan.right, alan.bottom)
+                    alanlar += b
+                    kutular += CeviriKatmani.Kutu(
+                        alan = ekrana(b),
+                        metin = buyukKucukUyarla(metin, ceviri),
+                        arkaRenk = arkaRenk,
+                        yaziRenk = yaziRenk,
+                        satirSayisi = aday.satir,
+                    )
+                }
+                val simdi = SystemClock.uptimeMillis()
+                if (kutular.isNotEmpty() && simdi - sonYayin >= 300) {
+                    yayinla(yayin, sayac, mevcut != null, kutular, alanlar, son = false)
+                    kutular = ArrayList(); alanlar = ArrayList()
+                    sonYayin = simdi
+                }
             }
         } catch (e: Exception) {
             Log.w(TAG, "OCR hatası", e)
         } finally {
             bmp.recycle()
         }
+        yayinla(yayin, sayac, mevcut != null, kutular, alanlar, son = true)
+    }
 
+    /**
+     * `isci` thread'i çağırır, iş `arka` thread'inde yapılır. Taramanın ilk parçası (artımlı
+     * değilse) eski kutuların yerini alır; sonraki parçalar mevcutlara eklenir.
+     */
+    private fun yayinla(
+        y: Yayin, sayac: Int, artimli: Boolean,
+        kutular: List<CeviriKatmani.Kutu>, alanlar: List<Bolge>, son: Boolean,
+    ) {
+        val degistir = !artimli && !y.ilkYapildi
+        y.ilkYapildi = true
         arka.post {
-            if (sayac != hareketSayaci) {
-                // Biz okurken ekran kaydı: sonuçlar eski konumda, ekran durunca yeniden tara
-                kirli = 2
-                ana.post { mesgul = false }
+            val gecersiz = sayac != hareketSayaci || (!degistir && y.beklenenNesil != nesil)
+            if (y.iptal || gecersiz) {
+                // Biz okurken ekran değişti: sonuçlar eski, ekran durunca yeniden tara
+                if (!y.iptal) kirli = 2
+                y.iptal = true
+                if (son) ana.post { mesgul = false }
                 return@post
             }
-            if (mevcut != null) {
-                // Artımlı: mevcut kutulara dokunmadan yenilerini ekle
-                if (mevcutNesil != nesil) {
-                    kirli = 2
-                    ana.post { mesgul = false }
-                    return@post
-                }
-                aktif += alanlar
-                kutular.forEach { aktifRenk += it.arkaRenk }
-                val eski = nesil
-                nesil++
-                val n = nesil
-                ana.post {
-                    if (canli && calisiyor) katman.kutuEkle(eski, n, kutular)
-                    mesgul = false
-                }
-                return@post
+            val eski = nesil
+            if (degistir) {
+                val bitis = SystemClock.uptimeMillis() + 600
+                for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
+                aktif.clear()
+                aktifRenk.clear()
             }
-            val bitis = SystemClock.uptimeMillis() + 600
-            for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
-            aktif.clear()
-            aktifRenk.clear()
             aktif += alanlar
             kutular.forEach { aktifRenk += it.arkaRenk }
             nesil++
             val n = nesil
+            y.beklenenNesil = n
             ana.post {
                 if (canli && calisiyor) {
-                    katman.kutulariAyarla(n, kutular)
-                    if (kutularGorunur) kutuGosterimZamani = SystemClock.uptimeMillis()
+                    if (degistir) {
+                        katman.kutulariAyarla(n, kutular)
+                        if (kutularGorunur) kutuGosterimZamani = SystemClock.uptimeMillis()
+                    } else {
+                        katman.kutuEkle(eski, n, kutular)
+                    }
                 }
-                mesgul = false
+                if (son) mesgul = false
             }
             if (guvenliMod == null && kutular.isNotEmpty()) arka.postDelayed({ guvenlikKontrol(n, 0) }, 400)
         }
