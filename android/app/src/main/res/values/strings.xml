@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ekran Çevirmen</string>
-    <string name="erisim_adi">Ekran Çevirmen – opak çeviri katmanı</string>
-    <string name="erisim_aciklama">Çeviri kutularının tamamen opak görünmesini sağlar, böylece alttaki orijinal yazı görünmez. Bu servis ekrandaki içeriği okumaz ve hiçbir veri toplamaz.</string>
 </resources>

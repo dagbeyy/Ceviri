@@ -16,7 +16,6 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
-import android.hardware.input.InputManager
 import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
@@ -32,7 +31,6 @@ import android.util.Log
 import android.util.LruCache
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
@@ -75,8 +73,6 @@ class CeviriServisi : Service() {
     }
 
     private lateinit var wm: WindowManager
-    private var katmanWm: WindowManager? = null
-    private var opakKatman = false
 
     private val ana = Handler(Looper.getMainLooper())
     private val arkaThread = HandlerThread("ekran-yakalama").apply { start() }
@@ -113,6 +109,9 @@ class CeviriServisi : Service() {
     private lateinit var balon: TextView
     private lateinit var balonParams: WindowManager.LayoutParams
     private var mesgul = false
+    /** Kullanıcı bir kutuya dokundu: çeviriler kısa süre gizli, orijinal görünüyor. */
+    private var duraklatildi = false
+    private var ipucuGosterildi = false
     private var sonTarama = 0L
     private var aralikMs = 1000L
 
@@ -167,7 +166,7 @@ class CeviriServisi : Service() {
         ekranOlculeriniAl()
         arka.post { yakalamayiKur() }
         balonuEkle()
-        katmaniYerlestir()
+        katman = CeviriKatmani(this, wm) { orijinaliGoster() }
         canliAyarla(true)
         return START_NOT_STICKY
     }
@@ -309,63 +308,6 @@ class CeviriServisi : Service() {
 
     // ================================================================== Katmanlar
 
-    /**
-     * Çeviri katmanını ekler. Erişilebilirlik servisi açıksa onun penceresini kullanır
-     * (tam opak); değilse normal katman (%80 opak, Android 12+ kuralı).
-     */
-    private fun katmaniYerlestir() {
-        val erisim = KatmanErisimServisi.ornek
-        if (::katman.isInitialized) {
-            if (opakKatman || erisim == null) return // zaten en iyi durumda
-            runCatching { katmanWm?.removeView(katman) }
-        } else {
-            katman = CeviriKatmani(this)
-        }
-
-        val tip = if (erisim != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        val kp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            tip,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            if (Build.VERSION.SDK_INT >= 28) {
-                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30)
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-            // Android 12+: normal katman 0.8'den opaksa alttaki uygulamaya dokunulamaz
-            if (erisim == null && Build.VERSION.SDK_INT >= 31) {
-                alpha = getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
-            }
-        }
-        val hedefWm = (erisim ?: this).getSystemService(WindowManager::class.java)
-        try {
-            hedefWm.addView(katman, kp)
-            katmanWm = hedefWm
-            opakKatman = erisim != null
-        } catch (e: Exception) {
-            Log.w(TAG, "Katman eklenemedi", e)
-            if (erisim != null) { // erişilebilirlik penceresi olmadıysa normal katmana dön
-                kp.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                if (Build.VERSION.SDK_INT >= 31) {
-                    kp.alpha = getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
-                }
-                wm.addView(katman, kp)
-                katmanWm = wm
-                opakKatman = false
-            }
-        }
-        // Balon her zaman en üstte kalsın
-        runCatching { wm.removeView(balon); wm.addView(balon, balonParams) }
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     private fun balonuEkle() {
         val d = resources.displayMetrics.density
@@ -450,7 +392,6 @@ class CeviriServisi : Service() {
         )
         ana.removeCallbacks(dongu)
         if (acik) {
-            katmaniYerlestir() // erişilebilirlik sonradan açıldıysa opak katmana geç
             kirli = 2
             sonHareket = 0
             ana.post(dongu)
@@ -470,7 +411,7 @@ class CeviriServisi : Service() {
             val sakin = simdi - sonHareket > SAKIN_MS
             // Kaydırma/yeni sayfa: durur durmaz tara. Yerinde değişim: seçilen hızda tara.
             val vakitGeldi = k == 2 || simdi - sonTarama >= aralikMs
-            if (!mesgul && modelHazir && k > 0 && sakin && vakitGeldi) taramaBaslat()
+            if (!mesgul && !duraklatildi && modelHazir && k > 0 && sakin && vakitGeldi) taramaBaslat()
             ana.postDelayed(this, 100)
         }
     }
@@ -482,7 +423,7 @@ class CeviriServisi : Service() {
         sonTarama = SystemClock.uptimeMillis()
         val gizlendi = katman.icerikVar()
         val gizlemeZamani = SystemClock.uptimeMillis()
-        if (gizlendi) katman.visibility = View.INVISIBLE
+        if (gizlendi) katman.gorunurYap(false)
         arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0) }, if (gizlendi) 50 else 0)
     }
 
@@ -496,7 +437,7 @@ class CeviriServisi : Service() {
                 return
             }
             if (kare == null) {
-                ana.post { katman.visibility = View.VISIBLE; mesgul = false }
+                ana.post { katman.gorunurYap(!duraklatildi); mesgul = false }
                 return
             }
         }
@@ -504,7 +445,7 @@ class CeviriServisi : Service() {
         val bmp = try { bitmapeCevir(kare) } catch (e: Exception) {
             Log.w(TAG, "Kare okunamadı", e); null
         }
-        ana.post { katman.visibility = View.VISIBLE }
+        ana.post { katman.gorunurYap(!duraklatildi) }
         if (bmp == null) { ana.post { mesgul = false }; return }
         isci.execute { analizEt(bmp, sayac) }
     }
@@ -596,6 +537,24 @@ class CeviriServisi : Service() {
 
     private fun parlaklik(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
 
+    /** Bir kutuya dokunuldu: 3 sn çevirileri gizle ki alttaki butona basılabilsin. */
+    private fun orijinaliGoster() {
+        if (!ipucuGosterildi) {
+            ipucuGosterildi = true
+            Toast.makeText(this, "Orijinal yazı 3 saniye gösteriliyor", Toast.LENGTH_SHORT).show()
+        }
+        duraklatildi = true
+        katman.gorunurYap(false)
+        ana.removeCallbacks(devamEt)
+        ana.postDelayed(devamEt, 3000)
+    }
+
+    private val devamEt = Runnable {
+        duraklatildi = false
+        if (!mesgul) katman.gorunurYap(true)
+        kirli = 2 // bu arada ekran değişmiş olabilir
+    }
+
     // ================================================================== Döndürme
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -604,6 +563,7 @@ class CeviriServisi : Service() {
         val eskiG = genislik; val eskiY = yukseklik
         ekranOlculeriniAl()
         if (eskiG != genislik || eskiY != yukseklik) {
+            katman.kalibrasyonuSifirla()
             arka.post { yakalamayiKur() }
             balonParams.x = balonParams.x.coerceIn(0, (genislik - balon.width).coerceAtLeast(0))
             balonParams.y = balonParams.y.coerceIn(0, (yukseklik - balon.height).coerceAtLeast(0))
@@ -645,7 +605,7 @@ class CeviriServisi : Service() {
         calisiyor = false
         canli = false
         ana.removeCallbacksAndMessages(null)
-        if (::katman.isInitialized) runCatching { katmanWm?.removeView(katman) }
+        if (::katman.isInitialized) katman.kaldir()
         if (::balon.isInitialized) runCatching { wm.removeView(balon) }
         sanalEkran?.release()
         sanalEkran = null

@@ -10,7 +10,8 @@ Herhangi bir uygulamada (oyun, Instagram, manga, video) ekrandaki yazıyı **can
   - **Uzun bas:** uygulamayı kapat
 - **Kaydırınca çeviriler yazıyla birlikte kayar.** Ekran durunca yeni gelen yazılar taranır.
   Sabit başlık ve alt menüdeki çeviriler yerinde kalır.
-- Çeviri kutuları orijinal arka plan renginde çizilir, sayfanın bir parçası gibi durur.
+- Çeviri kutuları tam opak ve orijinal arka plan renginde, sayfanın bir parçası gibi durur.
+- Bir kutuya dokununca çeviriler 3 saniye gizlenir, alttaki butona basabilirsin.
 - Ekran değişmediği sürece tekrar taramaz, pil dostu.
 - Okunabilen diller: Latin alfabeli diller (İngilizce, Almanca, Fransızca…), Japonca, Korece, Çince, Hintçe.
   Hedef: Türkçe, İngilizce, Rusça, Arapça ve daha fazlası.
@@ -37,11 +38,6 @@ Ya da USB hata ayıklama açıkken: `adb install app-debug.apk`
 3. Ekran paylaşımında **Tüm ekran**'ı seç (tek uygulama seçersen koordinatlar kayabilir).
 4. Çevirmek istediğin uygulamayı aç.
 
-### Tam opak kutular (önerilen)
-Android 12+ normal katmanları %80 opaklıkla sınırlıyor, alttaki yazı hafifçe görünür.
-Uygulamadaki **Erişilebilirlik ayarlarını aç** butonuna bas → *Ekran Çevirmen – opak çeviri katmanı* → Aç.
-Gri görünüyorsa: Ayarlar → Uygulamalar → Ekran Çevirmen → ⋮ → *Kısıtlı ayarlara izin ver*.
-Bu servis ekrandaki içeriği okumaz, sadece kutuları opak çizmek için kullanılır.
 
 ## Bilinen sınırlar
 
