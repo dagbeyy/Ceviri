@@ -18,17 +18,19 @@ class YazimDuzeltici private constructor(
     /** kelime → sıklık sınıfı (0 = en yaygın) */
     private val sozluk: HashMap<String, Int>,
 ) {
-    /** Uzunluğa göre gruplanmış kelimeler: aday aramak için. */
-    private val uzunluga: Array<List<String>>
+    /** Uzunluk ve ilk harfe göre gruplanmış kelimeler: sadece ilgili gruplar taranır. */
+    private val gruplar: Array<HashMap<Char, List<String>>>
     private val onbellek = object : LinkedHashMap<String, String?>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>) = size > 2000
     }
 
     init {
-        val gruplar = Array(EN_UZUN + 3) { ArrayList<String>() }
-        for (k in sozluk.keys) if (k.length < gruplar.size) gruplar[k.length] += k
+        val g = Array(EN_UZUN + 4) { HashMap<Char, ArrayList<String>>() }
+        for (k in sozluk.keys) if (k.length < g.size) g[k.length].getOrPut(k[0]) { ArrayList() } += k
         // Yaygın kelimeler önce: eşitlikte yaygın olan kazansın
-        uzunluga = Array(gruplar.size) { i -> gruplar[i].sortedBy { sozluk[it] } }
+        gruplar = Array(g.size) { i ->
+            HashMap<Char, List<String>>().apply { for ((c, l) in g[i]) put(c, l.sortedBy { sozluk[it] }) }
+        }
     }
 
     companion object {
@@ -56,6 +58,11 @@ class YazimDuzeltici private constructor(
             "cg", "gq", "oq", "od", "ce", "ec",
             "uv", "nh", "mn", "rn", "vy", "sz", "bh", "pr", "ao",
         )
+
+        /** Bir harfle karışan harfler (kendisi dahil). */
+        private val ESLER: Map<Char, CharArray> = ('a'..'z').associateWith { a ->
+            ('a'..'z').filter { b -> karisir(a, b) }.toCharArray()
+        }
 
         private fun karisir(a: Char, b: Char): Boolean {
             if (a == b) return true
@@ -96,8 +103,10 @@ class YazimDuzeltici private constructor(
         // Kesme işaretli halleri: "DON'T" sözlükte, "PLAYER'S" → "player" + 's
         val kesme = kucuk.indexOf('\'')
         if (kesme > 0 && sozluk.containsKey(kucuk.substring(0, kesme))) return kelime
+        val anahtar = if (supheli) kucuk else "!$kucuk"
         val aday = synchronized(onbellek) {
-            if (onbellek.containsKey(kucuk)) onbellek[kucuk] else enYakin(kucuk, supheli).also { onbellek[kucuk] = it }
+            if (onbellek.containsKey(anahtar)) onbellek[anahtar]
+            else (if (supheli) enYakin(kucuk, true) else hizliAday(kucuk)).also { onbellek[anahtar] = it }
         } ?: return kelime
         return buyukKucukKoru(kelime, aday)
     }
@@ -109,6 +118,30 @@ class YazimDuzeltici private constructor(
             orijinal.first().isUpperCase() -> aday.replaceFirstChar { it.uppercase() }
             else -> aday
         }
+    }
+
+    /**
+     * Okuma motoru kelimeden eminse: sadece tek harf karışıklığı ya da tek ince harf eksikliği
+     * denenir (tüm sözlüğü taramadan, birkaç sözlük sorgusuyla).
+     */
+    private fun hizliAday(k: String): String? {
+        if (k.length <= 2) return null
+        var enIyi: String? = null
+        fun dene(w: String) {
+            val s = sozluk[w] ?: return
+            if (enIyi == null || s < sozluk[enIyi!!]!!) enIyi = w
+        }
+        val sb = StringBuilder(k)
+        for (i in k.indices) {
+            val o = k[i]
+            for (e in ESLER[o] ?: continue) {
+                if (e == o) continue
+                sb.setCharAt(i, e); dene(sb.toString())
+            }
+            sb.setCharAt(i, o)
+        }
+        for (i in 1..k.length) dene(k.substring(0, i) + "i" + k.substring(i))
+        return enIyi
     }
 
     /** En yakın sözlük kelimesi; yeterince yakın yoksa null. */
@@ -124,12 +157,14 @@ class YazimDuzeltici private constructor(
         var enIyiPuan = Float.MAX_VALUE
         var ikinciPuan = Float.MAX_VALUE
         val dMin = (k.length - 3).coerceAtLeast(2)
-        val dMax = (k.length + 3).coerceAtMost(uzunluga.size - 1)
-        for (u in dMin..dMax) {
-            for (w in uzunluga[u]) {
-                // OCR ilk harfi pek kaçırmaz: ilk harf uyuşmuyorsa özel isimdir (Luffy ≠ fluffy)
-                val ilk = w[0]
-                if (!karisir(k[0], ilk) && ilk != 'i' && ilk != 'l' && ilk != 't' && ilk != '\'') continue
+        val dMax = (k.length + 3).coerceAtMost(gruplar.size - 1)
+        // OCR ilk harfi pek kaçırmaz: sadece ilk harfi uyuşan/karışan ya da ince harfle başlayan
+        // kelimelere bak (Luffy ≠ fluffy; hem de çok daha hızlı)
+        val ilkler = HashSet<Char>()
+        ESLER[k[0]]?.let { for (c in it) ilkler += c }
+        ilkler += k[0]; ilkler += 'i'; ilkler += 'l'; ilkler += 't'
+        for (u in dMin..dMax) for (ilk in ilkler) {
+            for (w in gruplar[u][ilk] ?: continue) {
                 // Sıklık cezası: nadir kelimeler ancak belirgin şekilde daha yakınsa seçilir
                 val ceza = sozluk[w]!! * 0.08f
                 val sinir = min(esik, enIyiPuan) + 0.3f - ceza

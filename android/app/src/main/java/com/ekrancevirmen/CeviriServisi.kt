@@ -108,6 +108,7 @@ class CeviriServisi : Service() {
     private var hareketSayaci = 0
     @Volatile private var sabitKaldi = false
     private val aktifRenk = ArrayList<Int>()            // kutuların arka plan renkleri
+    private val aktifMetin = ArrayList<String>()        // kutuların orijinal (kaynak) metinleri
     private var sonTakipZamani = 0L
     private var sonIslenenKare: Image? = null
     private var takipBekliyor = false
@@ -431,12 +432,14 @@ class CeviriServisi : Service() {
         val bitis = simdi + 600
         val kalan = ArrayList<Bolge>()
         val kalanRenk = ArrayList<Int>()
+        val kalanMetin = ArrayList<String>()
         for (i in aktif.indices) {
             if (bayat[i]) { eskiMaskeler += aktif[i].genislet(12) to bitis; seritEkle(aktif[i].ust - 16, aktif[i].alt + 16) }
-            else { kalan += aktif[i]; kalanRenk += aktifRenk[i] }
+            else { kalan += aktif[i]; kalanRenk += aktifRenk[i]; kalanMetin += aktifMetin.getOrElse(i) { "" } }
         }
         aktif.clear(); aktif += kalan
         aktifRenk.clear(); aktifRenk += kalanRenk
+        aktifMetin.clear(); aktifMetin += kalanMetin
         val eski = nesil
         nesil++
         val yeni = nesil
@@ -454,6 +457,7 @@ class CeviriServisi : Service() {
         for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
         aktif.clear()
         aktifRenk.clear()
+        aktifMetin.clear()
         nesil++
         val n = nesil
         ana.post { if (::katman.isInitialized) katman.kutulariAyarla(n, emptyList()) }
@@ -698,7 +702,9 @@ class CeviriServisi : Service() {
         val serit = intArrayOf(y0, y1)
         // Altyazı modunda kendi kutularımızı okumayalım
         val atla = if (altyaziModu) aktif.map { Rect(it.sol, it.ust, it.sag, it.alt) } else null
-        isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil, serit, atla) }
+        val mevcutRenk = if (artimli) aktifRenk.toList() else null
+        val mevcutMetin = if (artimli) aktifMetin.toList() else null
+        isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil, serit, atla, mevcutRenk, mevcutMetin) }
     }
 
     private fun bitmapeCevir(kare: Image): Bitmap {
@@ -724,13 +730,29 @@ class CeviriServisi : Service() {
     /** `isci` thread'i: OCR + çeviri + renk örnekleme. */
     private fun analizEt(
         bmp: Bitmap, sayac: Int, mevcut: List<Rect>?, mevcutNesil: Int, serit: IntArray, atla: List<Rect>?,
+        mevcutRenk: List<Int>? = null, mevcutMetin: List<String>? = null,
     ) {
         val altyazi = atla != null
         val yayin = Yayin(mevcutNesil)
         var kutular = ArrayList<CeviriKatmani.Kutu>()   // ekran koordinatında (katman için)
         var alanlar = ArrayList<Bolge>()                // yakalama koordinatında (takip için)
+        var kaynaklar = ArrayList<String>()             // orijinal metinler
         try {
             val (y0, y1) = serit[0] to serit[1]
+            if (mevcut != null && mevcutRenk != null) {
+                // Mevcut kutular hâlâ yazının üstünde mi? Kutunun hemen çevresi, kutu konduğu
+                // andakiyle aynı renkte olmalı. Değilse kutu kaymış/takılı kalmış: sil.
+                for (i in mevcut.indices) {
+                    val renk = mevcutRenk.getOrNull(i) ?: continue
+                    val simdi = arkaPlanRengi(bmp, mevcut[i], mevcut) ?: continue
+                    val fark = abs(Color.red(renk) - Color.red(simdi)) + abs(Color.green(renk) - Color.green(simdi)) +
+                        abs(Color.blue(renk) - Color.blue(simdi))
+                    if (fark > 110) {
+                        val c = yayin.celisen ?: BooleanArray(mevcut.size).also { yayin.celisen = it }
+                        c[i] = true
+                    }
+                }
+            }
             val kirpik = y0 > 0 || y1 < bmp.height
             val girdi = if (kirpik) Bitmap.createBitmap(bmp, 0, y0, bmp.width, y1 - y0) else bmp
             val sonuc = try {
@@ -794,6 +816,17 @@ class CeviriServisi : Service() {
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
                 adaylar += Aday(p.alan, metin, p.satirlar.size)
             }
+            // Aynı uzun cümle hem eski bir kutuda hem başka yerde okunduysa eski kutu takılı kalmış
+            if (mevcut != null && mevcutMetin != null) {
+                for (a in adaylar) {
+                    if (a.metin.length < 12) continue
+                    for (j in mevcutMetin.indices) {
+                        if (mevcutMetin[j] != a.metin || Rect.intersects(mevcut[j], a.alan)) continue
+                        val c = yayin.celisen ?: BooleanArray(mevcut.size).also { yayin.celisen = it }
+                        c[j] = true
+                    }
+                }
+            }
             // Önbellektekiler (anında hazır) önce, sonra yukarıdan aşağıya
             adaylar.sortWith(compareBy({ onbellek.get(it.metin) == null }, { it.alan.top }))
             val gorevler = adaylar.associate { a ->
@@ -818,6 +851,7 @@ class CeviriServisi : Service() {
                         // Altyazı: çeviri orijinalin hemen üstünde, koyu şerit üzerinde ortalı
                         val b = altyaziKutusu(alan, bmp.width)
                         alanlar += b
+                        kaynaklar += metin
                         kutular += CeviriKatmani.Kutu(
                             alan = ekrana(b),
                             metin = buyukKucukUyarla(metin, ceviri),
@@ -831,6 +865,7 @@ class CeviriServisi : Service() {
                         val yaziRenk = yaziRengi(bmp, alan, arkaRenk)
                         val b = Bolge(alan.left, alan.top, alan.right, alan.bottom)
                         alanlar += b
+                        kaynaklar += metin
                         kutular += CeviriKatmani.Kutu(
                             alan = ekrana(b),
                             metin = buyukKucukUyarla(metin, ceviri),
@@ -842,8 +877,8 @@ class CeviriServisi : Service() {
                 }
                 val simdi = SystemClock.uptimeMillis()
                 if (!altyazi && kutular.isNotEmpty() && simdi - sonYayin >= 300) {
-                    yayinla(yayin, sayac, mevcut != null, kutular, alanlar, son = false)
-                    kutular = ArrayList(); alanlar = ArrayList()
+                    yayinla(yayin, sayac, mevcut != null, kutular, alanlar, kaynaklar, son = false)
+                    kutular = ArrayList(); alanlar = ArrayList(); kaynaklar = ArrayList()
                     sonYayin = simdi
                 }
             }
@@ -858,7 +893,7 @@ class CeviriServisi : Service() {
         } finally {
             bmp.recycle()
         }
-        yayinla(yayin, sayac, mevcut != null, kutular, alanlar, son = true)
+        yayinla(yayin, sayac, mevcut != null, kutular, alanlar, kaynaklar, son = true)
         if (onbellekDegisti && SystemClock.uptimeMillis() - sonKayit > 10_000) onbellegiKaydet()
     }
 
@@ -1072,7 +1107,7 @@ class CeviriServisi : Service() {
      */
     private fun yayinla(
         y: Yayin, sayac: Int, artimli: Boolean,
-        kutular: List<CeviriKatmani.Kutu>, alanlar: List<Bolge>, son: Boolean,
+        kutular: List<CeviriKatmani.Kutu>, alanlar: List<Bolge>, kaynaklar: List<String>, son: Boolean,
     ) {
         val degistir = !artimli && !y.ilkYapildi
         val sil = if (artimli && !y.ilkYapildi) y.celisen else null
@@ -1110,8 +1145,10 @@ class CeviriServisi : Service() {
                 val kalan = aktif.indices.filter { !sil[it] }
                 val kalanAlan = kalan.map { aktif[it] }
                 val kalanRenk = kalan.map { aktifRenk[it] }
+                val kalanMetin = kalan.map { aktifMetin.getOrElse(it) { "" } }
                 aktif.clear(); aktif += kalanAlan
                 aktifRenk.clear(); aktifRenk += kalanRenk
+                aktifMetin.clear(); aktifMetin += kalanMetin
                 val e = eski
                 nesil++
                 val ara = nesil
@@ -1124,9 +1161,11 @@ class CeviriServisi : Service() {
                 for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
                 aktif.clear()
                 aktifRenk.clear()
+                aktifMetin.clear()
             }
             aktif += alanlar
             kutular.forEach { aktifRenk += it.arkaRenk }
+            aktifMetin += kaynaklar
             nesil++
             val n = nesil
             y.beklenenNesil = n
@@ -1196,17 +1235,34 @@ class CeviriServisi : Service() {
     }
 
     /** Yazı bloğunun hemen çevresinden örnek alıp baskın arka plan rengini bulur. */
-    private fun arkaPlanRengi(bmp: Bitmap, r: Rect): Int {
+    private fun arkaPlanRengi(bmp: Bitmap, r: Rect): Int =
+        arkaPlanRengi(bmp, r, null) ?: Color.rgb(30, 30, 46)
+
+    /**
+     * Kutunun hemen çevresinden ortanca renk. Tam siyah pikseller (güvenli moddaki kutularımız)
+     * ve [haric] alanlarının içi sayılmaz. Yeterli örnek yoksa null.
+     */
+    private fun arkaPlanRengi(bmp: Bitmap, r: Rect, haric: List<Rect>?): Int? {
+        val ham = ArrayList<Int>()
         val ornekler = ArrayList<Int>()
         val x0 = (r.left - 4).coerceIn(0, bmp.width - 1)
         val x1 = (r.right + 3).coerceIn(0, bmp.width - 1)
         val y0 = (r.top - 4).coerceIn(0, bmp.height - 1)
         val y1 = (r.bottom + 3).coerceIn(0, bmp.height - 1)
         var x = x0
-        while (x <= x1) { ornekler += bmp.getPixel(x, y0); ornekler += bmp.getPixel(x, y1); x += 6 }
+        fun al(px: Int, py: Int) {
+            if (haric != null && haric.any { it.contains(px, py) }) return
+            ham += bmp.getPixel(px, py)
+        }
+        while (x <= x1) { al(x, y0); al(x, y1); x += 6 }
         var y = y0
-        while (y <= y1) { ornekler += bmp.getPixel(x0, y); ornekler += bmp.getPixel(x1, y); y += 6 }
-        if (ornekler.isEmpty()) return Color.rgb(30, 30, 46)
+        while (y <= y1) { al(x0, y); al(x1, y); y += 6 }
+        for (c in ham) if ((c and 0xFFFFFF) != 0) ornekler += c
+        // Gerçekten siyah zeminse siyah dön; çoğu siyahsa (kutularımız) güvenilmez
+        if (ornekler.size * 2 < ham.size) {
+            return if (haric == null && ham.isNotEmpty()) Color.BLACK else null
+        }
+        if (ornekler.size < 8) return if (haric == null && ornekler.isNotEmpty()) ornekler[ornekler.size / 2] or 0xFF000000.toInt() else null
         ornekler.sortBy { parlaklik(it) }
         return ornekler[ornekler.size / 2] or 0xFF000000.toInt() // ortanca renk, tam opak
     }
