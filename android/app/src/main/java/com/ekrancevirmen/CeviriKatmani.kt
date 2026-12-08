@@ -40,7 +40,12 @@ class CeviriKatmani(
         val arkaRenk: Int,
         val yaziRenk: Int,
         val satirSayisi: Int,
+        /** Altyazı: yazı ortalı. */
+        val ortala: Boolean = false,
     )
+
+    /** Kullanıcının seçtiği yazı boyutu çarpanı (Küçük 0.85, Normal 1, Büyük 1.25). */
+    var yaziOlcegi = 1f
 
     private companion object {
         const val EN_FAZLA_KUTU = 150
@@ -336,9 +341,9 @@ class CeviriKatmani(
             val x: Float, val y: Float, val g: Float, val h: Float, val duzen: StaticLayout, val boya: Paint,
         )
 
-        private fun duzenKur(metin: String, yazi: TextPaint, genislik: Int) =
+        private fun duzenKur(metin: String, yazi: TextPaint, genislik: Int, ortala: Boolean) =
             StaticLayout.Builder.obtain(metin, 0, metin.length, yazi, genislik)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setAlignment(if (ortala) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
                 .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
                 .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL)
                 .setLineSpacing(0f, 0.95f)
@@ -362,18 +367,21 @@ class CeviriKatmani(
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 // Kutuya sığan EN BÜYÜK yazı boyutunu bul (orijinal satır boyunu geçmeden)
-                val enBuyuk = (kutuH / k.satirSayisi.coerceAtLeast(1) * 0.82f).coerceIn(9 * d, 32 * d)
-                var alt0 = 8 * d
+                // Büyük yazı seçildiyse kutu gerektiğinde aşağı doğru uzayabilir
+                val o = yaziOlcegi
+                val enBuyuk = (kutuH / k.satirSayisi.coerceAtLeast(1) * 0.82f * o).coerceIn(9 * d * o, 32 * d * o)
+                val sigma = kutuH * maxOf(1f, o) + pay
+                var alt0 = 8 * d * o
                 var ust0 = enBuyuk
                 var l: StaticLayout? = null
                 repeat(7) {
                     val orta = (alt0 + ust0) / 2
                     yazi.textSize = orta
-                    val deneme = duzenKur(k.metin, yazi, icGen)
-                    if (deneme.height <= kutuH + pay) { alt0 = orta; l = deneme } else ust0 = orta
+                    val deneme = duzenKur(k.metin, yazi, icGen, k.ortala)
+                    if (deneme.height <= sigma) { alt0 = orta; l = deneme } else ust0 = orta
                 }
                 yazi.textSize = alt0
-                val duzen = l ?: duzenKur(k.metin, yazi, icGen)
+                val duzen = l ?: duzenKur(k.metin, yazi, icGen, k.ortala)
                 val h = maxOf(kutuH + 2 * pay, duzen.height.toFloat() + pay)
                 val x = (a.sol - sol).toFloat()
                 val y = (a.ust - ust).toFloat()

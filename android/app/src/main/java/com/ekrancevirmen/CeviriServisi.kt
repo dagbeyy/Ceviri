@@ -73,6 +73,7 @@ class CeviriServisi : Service() {
 
         /** Kaydırma bittikten sonra bu kadar sakin kalırsa yeni yazılar taranır. */
         private const val SAKIN_MS = 100L
+        private const val ALTYAZI_ARALIK_MS = 250L
 
         @Volatile var calisiyor = false
             private set
@@ -206,6 +207,7 @@ class CeviriServisi : Service() {
         arka.post { yakalamayiKur() }
         balonuEkle()
         katman = CeviriKatmani(this, wm) { orijinaliGoster() }
+        katman.yaziOlcegi = getSharedPreferences("ayarlar", MODE_PRIVATE).getFloat("yazi_olcegi", 1f)
         canliAyarla(true)
         return START_NOT_STICKY
     }
@@ -349,6 +351,12 @@ class CeviriServisi : Service() {
         if (onceki == null) return
 
         val s = KaydirmaTakipcisi.karsilastir(onceki, profil, aktif, sonDy)
+        if (altyaziModu) {
+            // Videoda "kaydırma" yok: her değişim sadece yeniden okuma sebebi
+            sonDy = 0
+            if (s.tur != Tur.AYNI && kirli == 0) kirli = 1
+            return
+        }
         // Yedek modda kutularımız ekran görüntüsünde görünür: az önce kutu eklediysek/gizlediysek
         // ya da gösterdiysek oluşan küçük farklar bizden kaynaklıdır, yeniden tarama sebebi değil.
         // (Yoksa çok yazılı ekranda tara → göster → "değişti" → tara döngüsü: sürekli yanıp sönme.)
@@ -543,7 +551,9 @@ class CeviriServisi : Service() {
             val k = kirli
             val sakin = simdi - sonHareket > SAKIN_MS
             // Kaydırma/yeni sayfa: durur durmaz tara. Yerinde değişim: seçilen hızda tara.
-            val vakitGeldi = k == 2 || simdi - sonTarama >= aralikMs
+            // Altyazı modunda kutular altyazıyı örtmediği için gizlemeden sık sık okunabilir
+            val aralik = if (altyaziModu) ALTYAZI_ARALIK_MS else aralikMs
+            val vakitGeldi = k == 2 || simdi - sonTarama >= aralik
             if (!mesgul && !duraklatildi && modelHazir && k > 0 && sakin && vakitGeldi) taramaBaslat()
             ana.postDelayed(this, 100)
         }
@@ -555,7 +565,8 @@ class CeviriServisi : Service() {
         val k = kirli
         kirli = 0
         sonTarama = SystemClock.uptimeMillis()
-        val icerik = katman.icerikVar() && kutularGorunur
+        // Altyazı modunda çeviri altyazının ÜSTÜNDE durur, orijinali örtmez: gizlemeye gerek yok
+        val icerik = katman.icerikVar() && kutularGorunur && !altyaziModu
         // Güvenli modda kutular ekran görüntüsünde siyah görünür, OCR onları okuyamaz.
         // Kaydırmadan sonra sadece YENİ gelen yazıları oku: kutuları gizlemeye gerek yok,
         // hem yanıp sönme olmaz hem de beklemeden hemen taranır.
@@ -602,7 +613,9 @@ class CeviriServisi : Service() {
         if (altyaziModu) y0 = maxOf(y0, altyaziUst(bmp.height))
         if (y1 - y0 < 16) { y0 = 0; y1 = bmp.height }
         val serit = intArrayOf(y0, y1)
-        isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil, serit) }
+        // Altyazı modunda kendi kutularımızı okumayalım
+        val atla = if (altyaziModu) aktif.map { Rect(it.sol, it.ust, it.sag, it.alt) } else null
+        isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil, serit, atla) }
     }
 
     private fun bitmapeCevir(kare: Image): Bitmap {
@@ -626,7 +639,10 @@ class CeviriServisi : Service() {
     }
 
     /** `isci` thread'i: OCR + çeviri + renk örnekleme. */
-    private fun analizEt(bmp: Bitmap, sayac: Int, mevcut: List<Rect>?, mevcutNesil: Int, serit: IntArray) {
+    private fun analizEt(
+        bmp: Bitmap, sayac: Int, mevcut: List<Rect>?, mevcutNesil: Int, serit: IntArray, atla: List<Rect>?,
+    ) {
+        val altyazi = atla != null
         val yayin = Yayin(mevcutNesil)
         var kutular = ArrayList<CeviriKatmani.Kutu>()   // ekran koordinatında (katman için)
         var alanlar = ArrayList<Bolge>()                // yakalama koordinatında (takip için)
@@ -649,6 +665,7 @@ class CeviriServisi : Service() {
                 alan.offset(0, y0)
                 // Şeridin iç kenarına değen blok yarım okunmuş olabilir: atla
                 if ((y0 > 0 && alan.top <= y0 + 3) || (y1 < bmp.height && alan.bottom >= y1 - 3)) continue
+                if (atla != null && atla.any { Rect.intersects(genis(it), alan) }) continue
                 if (Rect.intersects(alan, balonR)) continue
                 if (mevcut != null) {
                     // Mevcut kutular karede siyah: altındaki yazı okunamaz. Bir blok kutuyla
@@ -670,7 +687,7 @@ class CeviriServisi : Service() {
                 bloklar += Paragraf(alan, blok.lines.map { it.text }.filter { it.isNotBlank() }.toMutableList())
             }
             val adaylar = ArrayList<Aday>()
-            for (p in paragraflaraBirlestir(bloklar)) {
+            for (p in paragraflaraBirlestir(bloklar, gevsek = altyazi)) {
                 val metin = satirlariBirlestir(p.satirlar).trim()
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
                 adaylar += Aday(p.alan, metin, p.satirlar.size)
@@ -695,20 +712,34 @@ class CeviriServisi : Service() {
                 }
                 if (ceviri != null && !ceviri.equals(metin, ignoreCase = true)) {
                     // (Zaten hedef dilde olan yazıların üstünü kapatma)
-                    val arkaRenk = arkaPlanRengi(bmp, alan)
-                    val yaziRenk = yaziRengi(bmp, alan, arkaRenk)
-                    val b = Bolge(alan.left, alan.top, alan.right, alan.bottom)
-                    alanlar += b
-                    kutular += CeviriKatmani.Kutu(
-                        alan = ekrana(b),
-                        metin = buyukKucukUyarla(metin, ceviri),
-                        arkaRenk = arkaRenk,
-                        yaziRenk = yaziRenk,
-                        satirSayisi = aday.satir,
-                    )
+                    if (altyazi) {
+                        // Altyazı: çeviri orijinalin hemen üstünde, koyu şerit üzerinde ortalı
+                        val b = altyaziKutusu(alan, bmp.width)
+                        alanlar += b
+                        kutular += CeviriKatmani.Kutu(
+                            alan = ekrana(b),
+                            metin = buyukKucukUyarla(metin, ceviri),
+                            arkaRenk = Color.rgb(18, 18, 18),
+                            yaziRenk = Color.WHITE,
+                            satirSayisi = aday.satir,
+                            ortala = true,
+                        )
+                    } else {
+                        val arkaRenk = arkaPlanRengi(bmp, alan)
+                        val yaziRenk = yaziRengi(bmp, alan, arkaRenk)
+                        val b = Bolge(alan.left, alan.top, alan.right, alan.bottom)
+                        alanlar += b
+                        kutular += CeviriKatmani.Kutu(
+                            alan = ekrana(b),
+                            metin = buyukKucukUyarla(metin, ceviri),
+                            arkaRenk = arkaRenk,
+                            yaziRenk = yaziRenk,
+                            satirSayisi = aday.satir,
+                        )
+                    }
                 }
                 val simdi = SystemClock.uptimeMillis()
-                if (kutular.isNotEmpty() && simdi - sonYayin >= 300) {
+                if (!altyazi && kutular.isNotEmpty() && simdi - sonYayin >= 300) {
                     yayinla(yayin, sayac, mevcut != null, kutular, alanlar, son = false)
                     kutular = ArrayList(); alanlar = ArrayList()
                     sonYayin = simdi
@@ -730,7 +761,7 @@ class CeviriServisi : Service() {
      * ML Kit bazen aynı paragrafı/cümleyi iki bloğa böler; yarım cümle yanlış çevrilir.
      * Alt alta, aynı hizada, aynı yazı boyutunda ve cümlesi bitmemiş blokları birleştirir.
      */
-    private fun paragraflaraBirlestir(bloklar: List<Paragraf>): List<Paragraf> {
+    private fun paragraflaraBirlestir(bloklar: List<Paragraf>, gevsek: Boolean): List<Paragraf> {
         val sirali = bloklar.sortedBy { it.alan.top }
         val sonuc = ArrayList<Paragraf>()
         for (b in sirali) {
@@ -746,7 +777,7 @@ class CeviriServisi : Service() {
                 val cumleBitmedi = son.isNotEmpty() && son.last() !in ".!?:;。！？…\"”»)"
                 val kucukHarfle = ilk.firstOrNull()?.isLowerCase() == true
                 ortusme > darOlan / 2 && bosluk >= -4 && bosluk <= maxOf(pH, bH) * 0.9f &&
-                    bH / pH in 0.75f..1.33f && (cumleBitmedi || kucukHarfle)
+                    bH / pH in 0.75f..1.33f && (cumleBitmedi || kucukHarfle || gevsek)
             }
             if (hedef != null) {
                 hedef.alan.union(b.alan)
@@ -757,6 +788,18 @@ class CeviriServisi : Service() {
         }
         return sonuc
     }
+
+    /** Altyazının hemen üstünde, en az ekranın yarısı genişliğinde, ortalanmış şerit. */
+    private fun altyaziKutusu(alan: Rect, ekranG: Int): Bolge {
+        val gen = maxOf(alan.width(), ekranG / 2).coerceAtMost(ekranG)
+        val sol = (alan.centerX() - gen / 2).coerceIn(0, ekranG - gen)
+        val yuk = (alan.height() * 1.1f).toInt().coerceAtLeast(12)
+        val alt = alan.top - 3
+        return Bolge(sol, (alt - yuk).coerceAtLeast(0), sol + gen, alt)
+    }
+
+    private var altyaziMetinleri: List<String> = emptyList()
+    private var altyaziBos = 0
 
     /** Altyazı modunda çevrilen alanın üst sınırı (ekranın alt %38'i). */
     private fun altyaziUst(h: Int) = h * 62 / 100
@@ -839,6 +882,19 @@ class CeviriServisi : Service() {
                 y.iptal = true
                 if (son) ana.post { mesgul = false }
                 return@post
+            }
+            if (altyaziModu && degistir) {
+                // Aynı altyazı hâlâ ekrandaysa hiçbir şeye dokunma (yanıp sönme olmasın).
+                // Altyazı kaybolduysa bir okuma daha bekle (OCR bir karede kaçırmış olabilir).
+                val metinler = kutular.map { it.metin }
+                val ayni = metinler == altyaziMetinleri
+                val bekle = metinler.isEmpty() && altyaziBos++ < 1
+                if (ayni || bekle) {
+                    if (son) ana.post { mesgul = false }
+                    return@post
+                }
+                altyaziBos = 0
+                altyaziMetinleri = metinler
             }
             var eski = nesil
             if (!y.ilkUygulandi) {

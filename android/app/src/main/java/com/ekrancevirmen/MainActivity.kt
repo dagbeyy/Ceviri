@@ -28,7 +28,8 @@ class MainActivity : Activity() {
 
     private companion object {
         const val IZIN_EKRAN = 10
-        val ALANLAR = listOf("Tüm ekran" to "tum", "Altyazı (sadece alt kısım)" to "alt")
+        val BOYUTLAR = listOf("Küçük" to 0.85f, "Normal" to 1f, "Büyük" to 1.25f)
+        val ALANLAR = listOf("Tüm ekran" to "tum", "Altyazı (video/dizi)" to "alt")
         val ARALIKLAR = listOf("Hızlı (0.3 sn)" to 300L, "Normal (0.6 sn)" to 600L, "Pil dostu (1.5 sn)" to 1500L)
     }
 
@@ -36,6 +37,7 @@ class MainActivity : Activity() {
     private lateinit var hedefSecici: Spinner
     private lateinit var aralikSecici: Spinner
     private lateinit var alanSecici: Spinner
+    private lateinit var boyutSecici: Spinner
     private lateinit var baslatButonu: Button
     private lateinit var durum: TextView
     private var varsayilanRenk = 0
@@ -86,6 +88,11 @@ class MainActivity : Activity() {
         alanSecici.setSelection(ALANLAR.indexOfFirst { it.second == prefs.getString("alan", "tum") }.coerceAtLeast(0))
         kok.addView(alanSecici)
 
+        kok.addView(baslik("Yazı boyutu"))
+        boyutSecici = secici(BOYUTLAR.map { it.first })
+        boyutSecici.setSelection(BOYUTLAR.indexOfFirst { it.second == prefs.getFloat("yazi_olcegi", 1f) }.coerceAtLeast(1))
+        kok.addView(boyutSecici)
+
         baslatButonu = Button(this).apply {
             textSize = 17f
             setOnClickListener { if (CeviriServisi.calisiyor) durdur() else baslat() }
@@ -107,7 +114,7 @@ class MainActivity : Activity() {
                 "• Çevirmek istediğin uygulamayı aç; ekranın kenarında yuvarlak bir balon çıkar.\n" +
                 "• Balona dokun: canlı çeviri açılır/kapanır (mavi = açık).\n" +
                 "• Bir çeviri kutusuna dokunursan çeviriler 3 saniye gizlenir; alttaki butona basabilirsin.\n" +
-                "• Video/dizi izlerken \"Altyazı\" alanını seç: sadece alttaki yazılar çevrilir, daha hızlı ve pil dostu.\n" +
+                "• Video/dizi izlerken \"Altyazı\" alanını seç: çeviri, orijinal altyazının hemen üstünde hızlıca gösterilir.\n" +
                 "• Balonu sürükleyerek taşıyabilirsin. Uzun basarsan uygulama kapanır."
             textSize = 14f; alpha = 0.75f
             setPadding(0, p * 2, 0, 0)
@@ -150,6 +157,7 @@ class MainActivity : Activity() {
             .putString("hedef", hedef.kod)
             .putLong("aralik_ms", ARALIKLAR[aralikSecici.selectedItemPosition].second)
             .putString("alan", ALANLAR[alanSecici.selectedItemPosition].second)
+            .putFloat("yazi_olcegi", BOYUTLAR[boyutSecici.selectedItemPosition].second)
             .apply()
 
         // 1) Diğer uygulamaların üstünde gösterme izni
