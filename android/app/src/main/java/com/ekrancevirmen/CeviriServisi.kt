@@ -67,7 +67,13 @@ class CeviriServisi : Service() {
         private const val TAG = "EkranCevirmen"
 
         /** Ekran görüntüsü en fazla bu genişlikte alınır (hız ve pil için). */
-        private const val YAKALAMA_GENISLIK = 720
+        /**
+         * Ekran görüntüsünün KISA kenarı bu kadar piksele indirilir. Daha düşükte kalın ya da
+         * süslü yazı tiplerinin harfleri birbirine yapışıyor ve OCR saçma okuyordu.
+         */
+        private const val YAKALAMA_KISA_KENAR = 1080
+        /** OCR'ın bir satırdan emin olma oranı bunun altındaysa satır çevrilmez (saçma çeviri yerine orijinal kalır). */
+        private const val MIN_GUVEN = 0.5f
         /** İki kaydırma ölçümü arasında en az bu kadar süre (saniyede ~40 ölçüm). */
         private const val TAKIP_ARALIK_MS = 12L
 
@@ -250,7 +256,8 @@ class CeviriServisi : Service() {
             yukseklik = dm.heightPixels
         }
         dpi = resources.displayMetrics.densityDpi
-        val o = if (genislik > YAKALAMA_GENISLIK) genislik / YAKALAMA_GENISLIK.toFloat() else 1f
+        val kisa = minOf(genislik, yukseklik)
+        val o = if (kisa > YAKALAMA_KISA_KENAR) kisa / YAKALAMA_KISA_KENAR.toFloat() else 1f
         yakalamaG = (genislik / o).toInt()
         yakalamaY = (yukseklik / o).toInt()
         olcek = o
@@ -684,7 +691,23 @@ class CeviriServisi : Service() {
                         for (i in ortusen) c[i] = true
                     }
                 }
-                bloklar += Paragraf(alan, blok.lines.map { it.text }.filter { it.isNotBlank() }.toMutableList())
+                // Eğik yazı (logo, süs) kutuya oturmaz ve genelde yanlış okunur
+                if (blok.lines.any { abs(it.angle) > 12f }) continue
+                // Emin olunmayan satırları at; bloğun çoğu şüpheliyse hiç çevirme
+                val iyi = blok.lines.filter { it.text.isNotBlank() && it.confidence >= MIN_GUVEN }
+                if (iyi.isEmpty() || iyi.size * 2 < blok.lines.size) continue
+                val ortGuven = iyi.map { it.confidence }.average()
+                if (ortGuven < 0.6) continue
+                val satirlar = iyi.map { duzelt(it.text) }.toMutableList()
+                if (iyi.size == blok.lines.size) {
+                    bloklar += Paragraf(alan, satirlar)
+                } else {
+                    // Sadece iyi satırların alanını kapla
+                    val r0 = Rect(iyi[0].boundingBox ?: alan)
+                    for (l in iyi) l.boundingBox?.let { r0.union(it) }
+                    r0.offset(0, y0)
+                    bloklar += Paragraf(r0, satirlar)
+                }
             }
             val adaylar = ArrayList<Aday>()
             for (p in paragraflaraBirlestir(bloklar, gevsek = altyazi)) {
@@ -761,8 +784,8 @@ class CeviriServisi : Service() {
      * ML Kit bazen aynı paragrafı/cümleyi iki bloğa böler; yarım cümle yanlış çevrilir.
      * Alt alta, aynı hizada, aynı yazı boyutunda ve cümlesi bitmemiş blokları birleştirir.
      */
-    private fun paragraflaraBirlestir(bloklar: List<Paragraf>, gevsek: Boolean): List<Paragraf> {
-        val sirali = bloklar.sortedBy { it.alan.top }
+    private fun paragraflaraBirlestir(girdi: List<Paragraf>, gevsek: Boolean): List<Paragraf> {
+        val sirali = ayniSatirdakileriBirlestir(girdi).sortedBy { it.alan.top }
         val sonuc = ArrayList<Paragraf>()
         for (b in sirali) {
             if (b.satirlar.isEmpty()) continue
@@ -787,6 +810,51 @@ class CeviriServisi : Service() {
             }
         }
         return sonuc
+    }
+
+    /**
+     * Yazı tipi/kalınlık değişen yerlerde (bir kelime kalın, link, farklı font) OCR aynı satırı
+     * ayrı bloklara bölebiliyor; parçalar ayrı ayrı çevrilince anlamsızlaşıyor. Aynı satırda
+     * yan yana duran tek satırlık blokları soldan sağa birleştir.
+     */
+    private fun ayniSatirdakileriBirlestir(bloklar: List<Paragraf>): List<Paragraf> {
+        val sonuc = ArrayList<Paragraf>()
+        for (b in bloklar.sortedBy { it.alan.left }) {
+            val h = sonuc.firstOrNull { p ->
+                if (p.satirlar.size != 1 || b.satirlar.size != 1) return@firstOrNull false
+                val dikeyOrtusme = minOf(p.alan.bottom, b.alan.bottom) - maxOf(p.alan.top, b.alan.top)
+                val enKisa = minOf(p.alan.height(), b.alan.height())
+                val bosluk = b.alan.left - p.alan.right
+                dikeyOrtusme > enKisa * 0.6f && bosluk >= -4 && bosluk <= maxOf(p.alan.height(), b.alan.height()) * 1.5f
+            }
+            if (h != null) {
+                h.alan.union(b.alan)
+                h.satirlar[0] = h.satirlar[0] + (if (satirAyirici.isEmpty()) "" else " ") + b.satirlar[0]
+            } else sonuc += Paragraf(Rect(b.alan), b.satirlar.toMutableList())
+        }
+        return sonuc
+    }
+
+    /**
+     * Kalın/süslü yazıda OCR'ın sık yaptığı hatalar: kelime içinde | yerine l, harflerin
+     * arasına giren 0/1 gibi. Sadece harflerle çevrili olanları düzeltir, sayılara dokunmaz.
+     */
+    private fun duzelt(t: String): String {
+        if (satirAyirici.isEmpty()) return t
+        val sb = StringBuilder(t)
+        for (i in 1 until sb.length - 1) {
+            val o = sb[i - 1]; val c = sb[i]; val s = sb[i + 1]
+            if (!o.isLetter() || !s.isLetter()) continue
+            val kucuk = o.isLowerCase() && s.isLowerCase()
+            when (c) {
+                '|' -> sb[i] = 'l'
+                '0' -> sb[i] = if (kucuk) 'o' else 'O'
+                '1' -> if (kucuk) sb[i] = 'l'
+                '5' -> if (kucuk) sb[i] = 's'
+            }
+        }
+        // Kelime başındaki | çoğunlukla I'dır
+        return sb.toString().replace(Regex("(?<![\\p{L}\\d])\\|(?=\\p{L})"), "I").replace(Regex("\\s{2,}"), " ")
     }
 
     /** Altyazının hemen üstünde, en az ekranın yarısı genişliğinde, ortalanmış şerit. */
