@@ -45,6 +45,9 @@ jobs:
         with:
           name: EkranCevirmen-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: APK içeriği (en büyük dosyalar)
+        run: unzip -l app/build/outputs/apk/debug/app-debug.apk | sort -k1 -n -r | head -20
+
       - name: Son sürüm sayfasına koy (doğrudan indirme linki)
         if: github.ref == 'refs/heads/main'
         env:
