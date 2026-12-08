@@ -225,7 +225,10 @@ object KaydirmaTakipcisi {
             val sk = cevreFarki(kutular[i], dy)
             val ss = cevreFarki(kutular[i], 0)
             if (sk.n < 20 || ss.n < 20) { hareketli[i] = true; continue }
-            hareketli[i] = sk.fark <= ss.fark
+            // Sayfa kayarken kutu da kayar; sadece "yerinde durmak" AÇIKÇA daha iyi eşleşiyorsa
+            // sabit say (başlık/menü). Düz arka planda ikisi de benzer çıkar: o zaman kaydır,
+            // yoksa kutu yanlış yerde takılı kalır.
+            hareketli[i] = !(ss.fark * 1.5 + 1.0 < sk.fark)
             bayat[i] = minOf(sk.farkliOran, ss.farkliOran) > 0.25
         }
         return Sonuc(Tur.KAYDI, dy, hareketli, bayat)

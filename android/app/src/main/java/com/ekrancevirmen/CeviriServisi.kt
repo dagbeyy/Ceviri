@@ -98,6 +98,7 @@ class CeviriServisi : Service() {
     private val eskiMaskeler = ArrayList<Pair<Bolge, Long>>() // yeni silinen kutular (bitiş zamanı)
     private var sonDy = 0
     private var hareketSayaci = 0
+    @Volatile private var sabitKaldi = false
     private val aktifRenk = ArrayList<Int>()            // kutuların arka plan renkleri
     private var sonTakipZamani = 0L
     private var sonIslenenKare: Image? = null
@@ -358,6 +359,9 @@ class CeviriServisi : Service() {
                     }
                 }
                 for (i in aktif.indices) if (s.hareketli[i]) aktif[i] = aktif[i].kaydir(s.dy)
+                // Sayfa kayarken yerinde kalan kutu varsa (başlık/menü olabilir, ama yanlış da olabilir)
+                // kaydırma bitince her şeyi baştan doğrula
+                if (s.hareketli.any { !it }) sabitKaldi = true
                 val n = nesil
                 val kopya = aktif.map { ekrana(it) }
                 val hareketli = s.hareketli
@@ -537,7 +541,8 @@ class CeviriServisi : Service() {
         // Güvenli modda kutular ekran görüntüsünde siyah görünür, OCR onları okuyamaz.
         // Kaydırmadan sonra sadece YENİ gelen yazıları oku: kutuları gizlemeye gerek yok,
         // hem yanıp sönme olmaz hem de beklemeden hemen taranır.
-        val artimli = icerik && guvenliMod == true && k == 2
+        val artimli = icerik && guvenliMod == true && k == 2 && !sabitKaldi
+        if (!artimli) sabitKaldi = false
         val gizlendi = icerik && !artimli
         val gizlemeZamani = SystemClock.uptimeMillis()
         if (gizlendi) kutulariGoster(false)
@@ -566,7 +571,7 @@ class CeviriServisi : Service() {
         ana.post { gizliKaydirma = false; kutulariGoster(!duraklatildi) }
         if (bmp == null) { ana.post { mesgul = false }; return }
         // Artımlı taramada mevcut kutuların yerleri: o alanlardaki yazı zaten çevrili
-        val mevcut = if (artimli) aktif.map { Rect(it.sol - 6, it.ust - 6, it.sag + 6, it.alt + 6) } else null
+        val mevcut = if (artimli) aktif.map { Rect(it.sol, it.ust, it.sag, it.alt) } else null
         val mevcutNesil = nesil
         isci.execute { analizEt(bmp, sayac, mevcut, mevcutNesil) }
     }
@@ -585,6 +590,8 @@ class CeviriServisi : Service() {
     /** Bir taramanın sonuçları parça parça ekrana gönderilirken ortak durum. */
     private class Yayin(var beklenenNesil: Int) {
         @Volatile var iptal = false
+        /** Artımlı taramada yanlış yerde kaldığı anlaşılan mevcut kutular (silinecek). */
+        var celisen: BooleanArray? = null
         var ilkYapildi = false
     }
 
@@ -603,7 +610,23 @@ class CeviriServisi : Service() {
             for (blok in sonuc.textBlocks) {
                 val alan = blok.boundingBox ?: continue
                 if (Rect.intersects(alan, balonR)) continue
-                if (mevcut != null && mevcut.any { Rect.intersects(it, alan) }) continue
+                if (mevcut != null) {
+                    // Mevcut kutular karede siyah: altındaki yazı okunamaz. Bir blok kutuyla
+                    // örtüşüyor ama büyük kısmı DIŞARIDA kalıyorsa kutu yazıdan kaymış (yanlış
+                    // yerde takılı kalmış) demektir: o kutuyu sil, bloğu yeniden çevir.
+                    val ortusen = mevcut.indices.filter { Rect.intersects(genis(mevcut[it]), alan) }
+                    if (ortusen.isNotEmpty()) {
+                        val alanA = alan.width().toLong() * alan.height()
+                        var icerde = 0L
+                        for (i in ortusen) {
+                            val k = Rect(mevcut[i])
+                            if (k.intersect(alan)) icerde += k.width().toLong() * k.height()
+                        }
+                        if (icerde == 0L || alanA <= 0 || icerde * 100 >= alanA * 65) continue
+                        val c = yayin.celisen ?: BooleanArray(mevcut.size).also { yayin.celisen = it }
+                        for (i in ortusen) c[i] = true
+                    }
+                }
                 val metin = satirlariBirlestir(blok.lines.map { it.text }).trim()
                 if (metin.length < 2 || metin.none { it.isLetter() }) continue
                 adaylar += Aday(alan, metin, blok.lines.size)
@@ -664,6 +687,7 @@ class CeviriServisi : Service() {
         kutular: List<CeviriKatmani.Kutu>, alanlar: List<Bolge>, son: Boolean,
     ) {
         val degistir = !artimli && !y.ilkYapildi
+        val sil = if (artimli && !y.ilkYapildi) y.celisen else null
         y.ilkYapildi = true
         arka.post {
             val gecersiz = sayac != hareketSayaci || (!degistir && y.beklenenNesil != nesil)
@@ -674,7 +698,20 @@ class CeviriServisi : Service() {
                 if (son) ana.post { mesgul = false }
                 return@post
             }
-            val eski = nesil
+            var eski = nesil
+            if (sil != null && sil.size == aktif.size && sil.any { it }) {
+                val kalan = aktif.indices.filter { !sil[it] }
+                val kalanAlan = kalan.map { aktif[it] }
+                val kalanRenk = kalan.map { aktifRenk[it] }
+                aktif.clear(); aktif += kalanAlan
+                aktifRenk.clear(); aktifRenk += kalanRenk
+                val e = eski
+                nesil++
+                val ara = nesil
+                ana.post { if (canli && calisiyor) katman.kutulariSil(e, ara, sil) }
+                eski = ara
+                kirli = 2   // kutunun altından çıkan yazı da çevrilsin
+            }
             if (degistir) {
                 val bitis = SystemClock.uptimeMillis() + 600
                 for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
@@ -829,6 +866,8 @@ class CeviriServisi : Service() {
         }
         return ceviri
     }
+
+    private fun genis(r: Rect) = Rect(r.left - 6, r.top - 6, r.right + 6, r.bottom + 6)
 
     private fun parlaklik(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
 
