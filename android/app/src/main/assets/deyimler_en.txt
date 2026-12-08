@@ -1,0 +1,319 @@
+# İngilizce deyim → düz anlam (çeviriden önce yerine konur, çevirmen anlamı çevirir).
+# Biçim: deyim|anlam   (büyük/küçük harf fark etmez; uzun deyimler önce denenir)
+# Sonunda $ olan deyim sadece cümle/söz sonunda geçerse değiştirilir ("hold on!" ama "hold on to" değil).
+# Bu liste Ekran Çevirmen için hazırlanmıştır.
+
+# --- Kolay / zor
+piece of cake|very easy
+a piece of cake|very easy
+easy peasy|very easy
+a walk in the park|very easy
+no sweat|no problem
+it's not rocket science|it is not difficult
+uphill battle|very difficult struggle
+an uphill battle|a very difficult struggle
+
+# --- Ölüm / tehlike
+kick the bucket|die
+kicked the bucket|died
+kicks the bucket|dies
+bite the dust|die
+bit the dust|died
+bites the dust|dies
+six feet under|dead and buried
+pushing up daisies|dead
+on its last legs|about to fail
+on his last legs|about to die
+on my last legs|about to collapse
+dead meat|in serious trouble
+you're dead meat|you are in serious trouble
+you are dead meat|you are in serious trouble
+over my dead body|I will never allow it
+a close call|a narrow escape
+close call|narrow escape
+by the skin of my teeth|barely
+by the skin of his teeth|barely
+by the skin of our teeth|barely
+playing with fire|doing something dangerous
+play with fire|do something dangerous
+skating on thin ice|in a risky situation
+on thin ice|in a risky situation
+
+# --- Şaşırma / inanmama
+no way$|impossible
+no freaking way|absolutely impossible
+you've got to be kidding me|I can't believe this
+you have got to be kidding me|I can't believe this
+you gotta be kidding me|I can't believe this
+are you kidding me|are you serious
+what on earth|what
+what in the world|what
+how on earth|how
+why on earth|why
+holy cow|wow
+holy crap|wow
+holy shit|wow
+for crying out loud|for heaven's sake
+speak of the devil|the person we were talking about is here
+i'll be damned|I am very surprised
+well i'll be|I am surprised
+my jaw dropped|I was shocked
+jaw dropped|was shocked
+blew my mind|amazed me
+blow my mind|amaze me
+mind-blowing|amazing
+mind blowing|amazing
+out of the blue|unexpectedly
+out of nowhere|suddenly
+all of a sudden|suddenly
+
+# --- Öfke / tehdit
+lose my temper|get angry
+lost my temper|got angry
+lose your temper|get angry
+lost his temper|got angry
+blow a fuse|become very angry
+blew a fuse|became very angry
+hit the roof|became very angry
+flip out|become very angry
+flipped out|became very angry
+pissed off|very angry
+ticked off|annoyed
+get lost$|go away
+get out of my face|go away
+get out of my sight|go away
+buzz off|go away
+back off$|stay away
+knock it off|stop it
+cut it out$|stop it
+give me a break|stop bothering me
+cut me some slack|be less strict with me
+mind your own business|this is not your concern
+none of your business|not your concern
+bring it on|I am ready to fight
+you asked for it|you deserved this
+you'll pay for this|I will take revenge for this
+you will pay for this|I will take revenge for this
+watch your back|be careful, I may attack you
+watch your mouth|be careful what you say
+how dare you|you have no right to do this
+screw you|I hate you
+damn it|damn
+dammit|damn
+son of a bitch|bastard
+go to hell|I hate you
+the hell with it|I don't care anymore
+to hell with it|I don't care anymore
+like hell|absolutely not
+the hell|
+what the hell|what
+what the heck|what
+what the fuck|what
+who the hell|who
+where the hell|where
+why the hell|why
+how the hell|how
+
+# --- Onay / ret / anlaşma
+you bet$|of course
+you betcha|of course
+sure thing|of course
+for sure|certainly
+no doubt|certainly
+it's a deal|agreed
+it is a deal|agreed
+you got it$|okay, I will do it
+got it$|understood
+gotcha$|understood
+fair enough|that is reasonable
+my bad$|my mistake
+my fault|my mistake
+no hard feelings|I am not angry with you
+no big deal|not important
+big deal$|so what
+so what$|it does not matter
+whatever$|I don't care
+not a chance|absolutely not
+fat chance|very unlikely
+in your dreams|that will never happen
+dream on|that will never happen
+when pigs fly|never
+not in a million years|never
+over and over|repeatedly
+once in a blue moon|very rarely
+beats me$|I don't know
+search me$|I don't know
+no clue|no idea
+not a clue|no idea
+i have no clue|I have no idea
+i'm all ears|I am listening carefully
+all ears|listening carefully
+
+# --- Hareket / zaman
+hold on$|wait
+hang on$|wait
+hold your horses|be patient
+wait a sec|wait a moment
+wait a second|wait a moment
+just a sec|just a moment
+in a jiffy|very soon
+in no time|very quickly
+right away|immediately
+at once|immediately
+on the dot|exactly on time
+in the nick of time|just in time
+call it a day|stop working for today
+call it a night|stop and go to sleep
+hit the sack|go to sleep
+hit the hay|go to sleep
+hit the road|leave
+let's roll|let's go
+let's bounce|let's leave
+get a move on|hurry up
+step on it|hurry up
+chop chop|hurry up
+make a run for it|escape quickly
+run for it|escape quickly
+take it easy|relax
+chill out$|relax
+cool it|calm down
+keep it down|be quiet
+pipe down|be quiet
+zip it|be quiet
+shut your trap|shut up
+
+# --- Durum / his
+under the weather|slightly sick
+feeling blue|feeling sad
+on cloud nine|very happy
+over the moon|very happy
+down in the dumps|sad
+scared to death|very scared
+scared stiff|very scared
+scared the hell out of me|scared me very much
+scared the crap out of me|scared me very much
+butterflies in my stomach|nervous
+cold feet|nervous and hesitant
+got cold feet|became too nervous to do it
+on edge|nervous
+at my wit's end|very frustrated
+fed up|tired of it
+sick and tired|very tired of it
+out of my mind|crazy
+lost his mind|became crazy
+lose my mind|become crazy
+losing my mind|becoming crazy
+off his rocker|crazy
+head over heels|deeply in love
+crush on|romantic feelings for
+has a crush on|has romantic feelings for
+have a crush on|have romantic feelings for
+drives me crazy|annoys me very much
+drive me crazy|annoy me very much
+driving me crazy|annoying me very much
+gets on my nerves|annoys me
+get on my nerves|annoy me
+getting on my nerves|annoying me
+a pain in the neck|very annoying
+pain in the ass|very annoying
+pain in the butt|very annoying
+
+# --- Sır / gerçek
+spill the beans|reveal the secret
+spilled the beans|revealed the secret
+let the cat out of the bag|revealed the secret
+the cat is out of the bag|the secret is revealed
+keep it under wraps|keep it secret
+my lips are sealed|I will keep the secret
+between you and me|secretly
+cut to the chase|get to the point
+beat around the bush|avoid the main topic
+beating around the bush|avoiding the main topic
+the bottom line|the most important point
+bottom line|the most important point
+to be honest|honestly
+tbh|honestly
+for real$|seriously
+no kidding$|seriously
+i kid you not|I am serious
+for the record|officially
+the real deal|the genuine thing
+a dime a dozen|very common
+the last straw|the final problem that makes me give up
+the final straw|the final problem that makes me give up
+
+# --- Savaş / güç (manga, webtoon)
+level up|become stronger
+leveled up|became stronger
+power up|become stronger
+in the bag|certain to succeed
+it's in the bag|success is certain
+game over$|it is the end
+the jig is up|you are caught
+the game is up|you are caught
+piece of trash|worthless person
+small fry|unimportant person
+the big guns|the strongest people
+big shot|important person
+bigwig|important person
+top dog|the most powerful person
+a force to be reckoned with|a very powerful opponent
+up to no good|planning something bad
+up to something|planning something
+throw in the towel|give up
+threw in the towel|gave up
+give up the ghost|die
+gave up the ghost|died
+back to square one|back to the beginning
+the tables have turned|the situation is reversed
+tables have turned|the situation is reversed
+turn the tables|reverse the situation
+turned the tables|reversed the situation
+get the upper hand|gain the advantage
+got the upper hand|gained the advantage
+has the upper hand|has the advantage
+have the upper hand|have the advantage
+hold your ground|do not retreat
+stand your ground|do not retreat
+stood his ground|did not retreat
+not on my watch|I will not allow it while I am here
+leave it to me|I will handle it
+count me in$|I will join
+count me out$|I will not join
+i've got your back|I will protect you
+i got your back|I will protect you
+got your back|will protect you
+have your back|will protect you
+watch out$|be careful
+look out$|be careful
+heads up$|be careful
+take him down|defeat him
+take them down|defeat them
+take you down|defeat you
+taken down|defeated
+wipe the floor with|defeat easily
+wiped the floor with|defeated easily
+kick your ass|beat you badly
+kick his ass|beat him badly
+kicked his ass|beat him badly
+kicked my ass|beat me badly
+whoop your ass|beat you badly
+beat the crap out of|beat very badly
+beat the hell out of|beat very badly
+make mincemeat of|destroy completely
+no mercy|without mercy
+done for|finished, about to lose
+we're done for|we are finished
+i'm done for|I am finished
+it's all over|it is completely finished
+in hot water|in trouble
+in deep trouble|in serious trouble
+in deep shit|in serious trouble
+up the creek|in serious trouble
+caught red-handed|caught in the act
+caught red handed|caught in the act
+red-handed|in the act
+cheap shot|unfair attack
+low blow|unfair attack
+the calm before the storm|the quiet before danger
+calm before the storm|quiet before danger

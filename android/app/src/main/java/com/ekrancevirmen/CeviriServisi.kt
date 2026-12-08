@@ -158,6 +158,8 @@ class CeviriServisi : Service() {
     private var kaynakDil: Locale = Locale.ROOT
     /** İngilizce kaynak için yazım düzeltici (sözlük açılışta arka planda yüklenir). */
     @Volatile private var duzeltici: YazimDuzeltici? = null
+    /** İngilizce deyimler: çeviriden önce düz anlamıyla değiştirilir. */
+    @Volatile private var deyimler: Deyimler? = null
     private val onbellek = LruCache<String, String>(3000)
     /** Çeviriler telefona kaydedilir: uygulama kapanıp açılsa da tekrar çevrilmez. */
     private var onbellekDosyasi: java.io.File? = null
@@ -232,11 +234,15 @@ class CeviriServisi : Service() {
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
         altyaziModu = prefs.getString("alan", "tum") == "alt"
-        val dosya = java.io.File(filesDir, "onbellek2_${kaynak.kod}_${hedef.kod}.tsv")
+        val dosya = java.io.File(filesDir, "onbellek3_${kaynak.kod}_${hedef.kod}.tsv")
         onbellekDosyasi = dosya
         isci.execute { onbellegiYukle(dosya) }
         duzeltici = null
+        deyimler = null
         if (kaynak.kod == "en") isci.execute {
+            deyimler = try {
+                assets.open("deyimler_en.txt").bufferedReader().use { Deyimler.oku(it) }
+            } catch (e: Exception) { Log.w(TAG, "Deyimler okunamadı", e); null }
             duzeltici = try {
                 assets.open("sozluk_en.txt").bufferedReader().use { YazimDuzeltici.oku(it) }
             } catch (e: Exception) { Log.w(TAG, "Sözlük okunamadı", e); null }
@@ -830,7 +836,7 @@ class CeviriServisi : Service() {
             // Önbellektekiler (anında hazır) önce, sonra yukarıdan aşağıya
             adaylar.sortWith(compareBy({ onbellek.get(it.metin) == null }, { it.alan.top }))
             val gorevler = adaylar.associate { a ->
-                a.metin to (if (onbellek.get(a.metin) == null) cevirmen.translate(cumleDuzeni(a.metin)) else null)
+                a.metin to (if (onbellek.get(a.metin) == null) cevirmen.translate(cevrilecek(a.metin)) else null)
             }
 
             // Çok yazı varsa hepsinin bitmesini bekleme: hazır olanları parça parça göster
@@ -978,6 +984,12 @@ class CeviriServisi : Service() {
         return sb.toString().replace(Regex("(?<![\\p{L}\\d])\\|(?=\\p{L})"), "I").replace(Regex("\\s{2,}"), " ")
     }
 
+    /** Çevirmene gidecek hali: büyük harfler düzeltilmiş, deyimler açılmış. */
+    private fun cevrilecek(metin: String): String {
+        val c = cumleDuzeni(metin)
+        return deyimler?.ac(c) ?: c
+    }
+
     /** Parçalı çevirisi denenmiş metinler (her seferinde tekrar denenmesin). */
     private val parcaliDenendi = HashSet<String>()
 
@@ -994,7 +1006,7 @@ class CeviriServisi : Service() {
         if (kaynakK < 5 || ceviriK * 100 >= kaynakK * 45) return ceviri
         synchronized(parcaliDenendi) { if (!parcaliDenendi.add(metin)) return ceviri }
         return try {
-            val parcalar = satirlar.map { cumleDuzeni(it.trim()) }.filter { it.isNotEmpty() }
+            val parcalar = satirlar.map { cevrilecek(it.trim()) }.filter { it.isNotEmpty() }
                 .map { cevirmen.translate(it) }
                 .map { Tasks.await(it, 4, TimeUnit.SECONDS).trim() }
             val birlesik = parcalar.joinToString(" ")
