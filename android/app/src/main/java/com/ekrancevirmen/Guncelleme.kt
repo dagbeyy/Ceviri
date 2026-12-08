@@ -6,15 +6,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
-import androidx.core.content.FileProvider
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * GitHub'daki son sürümü kontrol eder, APK'yı uygulama içinde indirir ve kurucuyu açar.
- * (Android, dışarıdan kurulan uygulamalarda son "Güncelle" onayını her zaman kullanıcıya sorar.)
+ * GitHub'daki son sürümü kontrol eder. Güncellemeyi tarayıcı indirip kurar: uygulamanın
+ * kendisinin "başka uygulama kurma" izni istemesi, telefonun güvenlik taramasında uygulamayı
+ * "riskli" gösteriyordu.
  */
 class Guncelleme(private val etkinlik: Activity) {
 
@@ -40,52 +38,9 @@ class Guncelleme(private val etkinlik: Activity) {
         }.start()
     }
 
-    /** İndirir ([ilerleme] 0-100), bitince kurucuyu açar. Hata olursa [hata]. */
-    fun indirVeKur(ilerleme: (Int) -> Unit, hata: (String) -> Unit) {
-        if (Build.VERSION.SDK_INT >= 26 && !etkinlik.packageManager.canRequestPackageInstalls()) {
-            hata("Önce \"Bu kaynaktan yüklemeye izin ver\"i aç, sonra geri gelip tekrar Güncelle'ye bas.")
-            etkinlik.startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${etkinlik.packageName}"))
-            )
-            return
-        }
-        Thread {
-            try {
-                val klasor = File(etkinlik.cacheDir, "guncelleme").apply { mkdirs() }
-                val dosya = File(klasor, "EkranCevirmen.apk")
-                val b = baglan(ADRES + "EkranCevirmen.apk")
-                val toplam = b.contentLengthLong
-                var inen = 0L
-                var sonYuzde = -1
-                b.inputStream.use { girdi ->
-                    dosya.outputStream().use { cikti ->
-                        val tampon = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = girdi.read(tampon)
-                            if (n < 0) break
-                            cikti.write(tampon, 0, n)
-                            inen += n
-                            if (toplam > 0) {
-                                val y = (inen * 100 / toplam).toInt()
-                                if (y != sonYuzde) { sonYuzde = y; ana.post { ilerleme(y) } }
-                            }
-                        }
-                    }
-                }
-                ana.post { kur(dosya) }
-            } catch (e: Exception) {
-                ana.post { hata("İndirilemedi: ${e.message}") }
-            }
-        }.start()
-    }
-
-    private fun kur(dosya: File) {
-        val uri = FileProvider.getUriForFile(etkinlik, etkinlik.packageName + ".dosyalar", dosya)
-        etkinlik.startActivity(
-            Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+    /** APK linkini tarayıcıda açar; tarayıcı indirir, bitince dokunup kurarsın. */
+    fun indir() {
+        etkinlik.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ADRES + "EkranCevirmen.apk")))
     }
 
     private fun baglan(adres: String): HttpURLConnection {

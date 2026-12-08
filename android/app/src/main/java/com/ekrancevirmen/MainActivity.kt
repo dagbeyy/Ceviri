@@ -40,7 +40,6 @@ class MainActivity : Activity() {
     private lateinit var boyutSecici: Spinner
     private lateinit var guncelleButonu: Button
     private val guncelleme by lazy { Guncelleme(this) }
-    private var indiriliyor = false
     private lateinit var baslatButonu: Button
     private lateinit var durum: TextView
     private var varsayilanRenk = 0
@@ -143,7 +142,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         arayuzuGuncelle()
-        if (!indiriliyor) guncelleme.kontrolEt { yeni ->
+        guncelleme.kontrolEt { yeni ->
             if (yeni == null) { guncelleButonu.visibility = android.view.View.GONE; return@kontrolEt }
             guncelleButonu.visibility = android.view.View.VISIBLE
             guncelleButonu.isEnabled = true
@@ -152,21 +151,8 @@ class MainActivity : Activity() {
     }
 
     private fun guncellemeyiIndir() {
-        indiriliyor = true
-        guncelleButonu.isEnabled = false
-        guncelleButonu.text = "İndiriliyor…"
-        guncelleme.indirVeKur(
-            ilerleme = { y ->
-                guncelleButonu.text = if (y >= 100) "Kurulum açılıyor…" else "İndiriliyor… %$y"
-                if (y >= 100) { indiriliyor = false; guncelleButonu.isEnabled = true }
-            },
-            hata = { m ->
-                indiriliyor = false
-                guncelleButonu.isEnabled = true
-                guncelleButonu.text = "Tekrar dene – Güncelle"
-                durum.text = m
-            },
-        )
+        guncelleme.indir()
+        durum.text = "İndirme bitince bildirime dokunup \"Güncelle\"yi seç."
     }
 
     private fun secici(ogeler: List<String>) = Spinner(this).apply {

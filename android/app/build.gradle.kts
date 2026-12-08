@@ -71,8 +71,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
-    // Güncelleme APK'sını kurucuya vermek için (FileProvider)
-    implementation("androidx.core:core:1.13.1")
     // Çeviri (dil paketi bir kez indirilir, sonra internetsiz çalışır)
     implementation("com.google.mlkit:translate:17.0.3")
 
