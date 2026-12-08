@@ -8,7 +8,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.ekrancevirmen"
+        applicationId = "com.ekrancevirmen.app"
         minSdk = 26
         targetSdk = 35
         // GitHub her derlemede sürüm numarasını artırır, güncellemeler sorunsuz kurulur
