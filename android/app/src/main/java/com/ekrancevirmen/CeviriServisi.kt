@@ -65,6 +65,11 @@ class CeviriServisi : Service() {
         private const val BILDIRIM_ID = 1
         private const val TAG = "EkranCevirmen"
 
+        /** Ekran görüntüsü en fazla bu genişlikte alınır (hız ve pil için). */
+        private const val YAKALAMA_GENISLIK = 720
+        /** İki kaydırma ölçümü arasında en az bu kadar süre (saniyede ~40 ölçüm). */
+        private const val TAKIP_ARALIK_MS = 25L
+
         /** Kaydırma bittikten sonra bu kadar sakin kalırsa yeni yazılar taranır. */
         private const val SAKIN_MS = 250L
 
@@ -93,7 +98,9 @@ class CeviriServisi : Service() {
     private var sonDy = 0
     private var hareketSayaci = 0
     private val aktifRenk = ArrayList<Int>()            // kutuların arka plan renkleri
-    private var sonucZamani = 0L
+    private var sonTakipZamani = 0L
+    private var sonIslenenKare: Image? = null
+    private var takipBekliyor = false
 
     // ---- Thread'ler arası
     /** 0: temiz, 1: yerinde küçük değişim, 2: kaydırma / yeni sayfa */
@@ -109,6 +116,13 @@ class CeviriServisi : Service() {
      */
     @Volatile private var guvenliMod: Boolean? = null
     @Volatile private var kutularGorunur = true
+    @Volatile private var kutuGosterimZamani = 0L
+
+    // Ekran görüntüsü ekrandan küçük alınır. aktif, maskeler, takip: YAKALAMA koordinatında.
+    // Katmana verilirken ekran koordinatına çevrilir.
+    @Volatile private var yakalamaG = 0
+    @Volatile private var yakalamaY = 0
+    @Volatile private var olcek = 1f   // ekran / yakalama
 
     // ---- Ana thread
     private var genislik = 0
@@ -215,6 +229,15 @@ class CeviriServisi : Service() {
             yukseklik = dm.heightPixels
         }
         dpi = resources.displayMetrics.densityDpi
+        val o = if (genislik > YAKALAMA_GENISLIK) genislik / YAKALAMA_GENISLIK.toFloat() else 1f
+        yakalamaG = (genislik / o).toInt()
+        yakalamaY = (yukseklik / o).toInt()
+        olcek = o
+    }
+
+    private fun ekrana(b: Bolge): Bolge {
+        val o = olcek
+        return Bolge((b.sol * o).toInt(), (b.ust * o).toInt(), (b.sag * o).toInt(), (b.alt * o).toInt())
     }
 
     /** `arka` thread'i. Ekran boyutu değişince (döndürme) yeniden çağrılır. */
@@ -224,7 +247,7 @@ class CeviriServisi : Service() {
         sonKare = null
         oncekiProfil = null
 
-        val yeni = ImageReader.newInstance(genislik, yukseklik, PixelFormat.RGBA_8888, 3)
+        val yeni = ImageReader.newInstance(yakalamaG, yakalamaY, PixelFormat.RGBA_8888, 3)
         yeni.setOnImageAvailableListener({ kareGeldi(it) }, arka)
         okuyucu = yeni
 
@@ -232,12 +255,12 @@ class CeviriServisi : Service() {
         if (se == null) {
             // Android 14+: aynı izinle yalnızca bir kez createVirtualDisplay çağrılabilir
             sanalEkran = projeksiyon?.createVirtualDisplay(
-                "EkranCevirmen", genislik, yukseklik, dpi,
+                "EkranCevirmen", yakalamaG, yakalamaY, (dpi / olcek).toInt(),
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 yeni.surface, null, arka
             )
         } else {
-            se.resize(genislik, yukseklik, dpi)
+            se.resize(yakalamaG, yakalamaY, (dpi / olcek).toInt())
             se.surface = yeni.surface
         }
         eski?.close()
@@ -255,6 +278,26 @@ class CeviriServisi : Service() {
         sonKareZamani = SystemClock.uptimeMillis()
 
         if (!canli) { oncekiProfil = null; return }
+        // Çok sık ölçme (telefonu yorar). Atlanan kare kaybolmasın diye biraz sonra son kareyi işle.
+        if (sonKareZamani - sonTakipZamani < TAKIP_ARALIK_MS) {
+            if (!takipBekliyor) {
+                takipBekliyor = true
+                arka.postDelayed(bekleyenTakip, TAKIP_ARALIK_MS)
+            }
+            return
+        }
+        takipEt(img)
+    }
+
+    private val bekleyenTakip = Runnable {
+        takipBekliyor = false
+        val k = sonKare
+        if (canli && k != null && k !== sonIslenenKare) takipEt(k)
+    }
+
+    private fun takipEt(img: Image) {
+        sonIslenenKare = img
+        sonTakipZamani = SystemClock.uptimeMillis()
         try {
             kaydirmayiTakipEt(img)
         } catch (e: Exception) {
@@ -285,7 +328,7 @@ class CeviriServisi : Service() {
         oncekiProfil = profil
         if (onceki == null) return
 
-        val s = KaydirmaTakipcisi.karsilastir(onceki, profil, aktif)
+        val s = KaydirmaTakipcisi.karsilastir(onceki, profil, aktif, sonDy)
         sonDy = if (s.tur == Tur.KAYDI) s.dy else 0
         when (s.tur) {
             Tur.AYNI -> Unit
@@ -305,9 +348,9 @@ class CeviriServisi : Service() {
                 }
                 for (i in aktif.indices) if (s.hareketli[i]) aktif[i] = aktif[i].kaydir(s.dy)
                 val n = nesil
-                val kopya = ArrayList(aktif)
+                val kopya = aktif.map { ekrana(it) }
                 val hareketli = s.hareketli
-                val dy = s.dy
+                val dy = (s.dy * olcek).toInt()
                 ana.post { katman.konumlariGuncelle(n, kopya, hareketli, dy, simdi) }
             }
             Tur.SAHNE_DEGISTI, Tur.BILINMIYOR -> {
@@ -406,7 +449,11 @@ class CeviriServisi : Service() {
             val k = IntArray(2)
             balon.getLocationOnScreen(k)
             // Balonun içindeki "Ç" harfi OCR'a ve takibe karışmasın
-            balonAlani = Bolge(k[0], k[1], k[0] + balon.width, k[1] + balon.height)
+            val o = olcek // yakalama koordinatına çevir
+            balonAlani = Bolge(
+                (k[0] / o).toInt(), (k[1] / o).toInt(),
+                ((k[0] + balon.width) / o).toInt(), ((k[1] + balon.height) / o).toInt()
+            )
         }
     }
 
@@ -491,7 +538,8 @@ class CeviriServisi : Service() {
 
     /** `isci` thread'i: OCR + çeviri + renk örnekleme. */
     private fun analizEt(bmp: Bitmap, sayac: Int) {
-        val kutular = ArrayList<CeviriKatmani.Kutu>()
+        val kutular = ArrayList<CeviriKatmani.Kutu>()   // ekran koordinatında (katman için)
+        val alanlar = ArrayList<Bolge>()                // yakalama koordinatında (takip için)
         try {
             val sonuc = Tasks.await(tanimayici.process(InputImage.fromBitmap(bmp, 0)), 10, TimeUnit.SECONDS)
             val balonA = balonAlani
@@ -513,8 +561,10 @@ class CeviriServisi : Service() {
                 if (ceviri.equals(metin, ignoreCase = true)) continue
 
                 val arkaRenk = arkaPlanRengi(bmp, alan)
+                val b = Bolge(alan.left, alan.top, alan.right, alan.bottom)
+                alanlar += b
                 kutular += CeviriKatmani.Kutu(
-                    alan = Bolge(alan.left, alan.top, alan.right, alan.bottom),
+                    alan = ekrana(b),
                     metin = ceviri,
                     arkaRenk = arkaRenk,
                     yaziRenk = if (parlaklik(arkaRenk) > 150) Color.rgb(20, 20, 20) else Color.WHITE,
@@ -538,12 +588,15 @@ class CeviriServisi : Service() {
             for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
             aktif.clear()
             aktifRenk.clear()
-            kutular.forEach { aktif += it.alan; aktifRenk += it.arkaRenk }
+            aktif += alanlar
+            kutular.forEach { aktifRenk += it.arkaRenk }
             nesil++
             val n = nesil
-            sonucZamani = SystemClock.uptimeMillis()
             ana.post {
-                if (canli && calisiyor) katman.kutulariAyarla(n, kutular)
+                if (canli && calisiyor) {
+                    katman.kutulariAyarla(n, kutular)
+                    if (kutularGorunur) kutuGosterimZamani = SystemClock.uptimeMillis()
+                }
                 mesgul = false
             }
             if (guvenliMod == null && kutular.isNotEmpty()) arka.postDelayed({ guvenlikKontrol(n, 0) }, 400)
@@ -557,8 +610,9 @@ class CeviriServisi : Service() {
     private fun guvenlikKontrol(n: Int, deneme: Int) {
         if (guvenliMod != null || n != nesil || aktif.isEmpty()) return
         val kare = sonKare
-        if (kare == null || !kutularGorunur || sonKareZamani < sonucZamani + 50) {
-            if (deneme < 5) arka.postDelayed({ guvenlikKontrol(n, deneme + 1) }, 300)
+        // Kutular ekrana geldikten SONRA alınmış bir kare lazım (kutuların eklenmesi zaten yeni kare üretir)
+        if (kare == null || !kutularGorunur || kutuGosterimZamani == 0L || sonKareZamani <= kutuGosterimZamani) {
+            if (deneme < 10) arka.postDelayed({ guvenlikKontrol(n, deneme + 1) }, 250)
             return
         }
         val d = kare.planes[0]
@@ -593,8 +647,10 @@ class CeviriServisi : Service() {
 
     /** Ana thread. */
     private fun kutulariGoster(g: Boolean) {
+        val onceki = kutularGorunur
         kutularGorunur = g
         katman.gorunurYap(g)
+        if (g && !onceki) kutuGosterimZamani = SystemClock.uptimeMillis()
     }
 
     /** Yazı bloğunun hemen çevresinden örnek alıp baskın arka plan rengini bulur. */

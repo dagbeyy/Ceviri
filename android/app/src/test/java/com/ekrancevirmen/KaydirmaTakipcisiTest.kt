@@ -134,6 +134,7 @@ class KaydirmaTakipcisiTest {
             .filter { it.alt < h - alt }
         var kayma = 1000
         var oncekiProfil: Profil? = null
+        var oncekiDy = 0
         var aktif = kutular
         for (adim in 0 until 6) {
             val dy = 70 // her karede 70 px yukarı
@@ -144,7 +145,8 @@ class KaydirmaTakipcisiTest {
             val p = profil(ekran)
             val o = oncekiProfil
             if (o != null) {
-                val s = KaydirmaTakipcisi.karsilastir(o, p, aktif)
+                val s = KaydirmaTakipcisi.karsilastir(o, p, aktif, oncekiDy)
+                oncekiDy = s.dy
                 assertEquals("adım $adim", Tur.KAYDI, s.tur)
                 assertEquals("adım $adim", -dy, s.dy)
                 aktif = aktif.mapIndexed { i, k -> if (s.hareketli[i]) k.kaydir(s.dy) else k }
@@ -159,5 +161,24 @@ class KaydirmaTakipcisiTest {
         val a = profil(ekran(sayfa, 1000, baslik), tam)
         val b = profil(ekran(sayfa, 1100, baslik), tam)
         assertEquals(Tur.BILINMIYOR, KaydirmaTakipcisi.karsilastir(a, b, emptyList()).tur)
+    }
+
+    @Test fun yanlisTahminleDeDogruKaymaBulunur() {
+        val a = profil(ekran(sayfa, 1000, baslik))
+        val b = profil(ekran(sayfa, 1000 + 90, baslik))
+        for (tahmin in listOf(-90, -60, 0, 200, -700)) {
+            val s = KaydirmaTakipcisi.karsilastir(a, b, emptyList(), tahmin)
+            assertEquals("tahmin=$tahmin", Tur.KAYDI, s.tur)
+            assertEquals("tahmin=$tahmin", -90, s.dy)
+        }
+    }
+
+    @Test fun kaymaBittiktenSonraTahminYanlisKaymaUretmez() {
+        // Kaydırma bitti, sadece altyazı gibi küçük bir değişim var; önceki hız tahmini -70
+        val b1 = ekran(sayfa, 1000, baslik)
+        val b2 = ekran(sayfa, 1000, baslik)
+        for (y in 1800 until 1850) for (x in 200 until 900) b2.put((y * w + x) * 4 + 1, if (x % 9 < 4) 0 else -1)
+        val s = KaydirmaTakipcisi.karsilastir(profil(b1), profil(b2), emptyList(), -70)
+        assertEquals(Tur.KUCUK_DEGISIM, s.tur)
     }
 }

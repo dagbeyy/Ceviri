@@ -1,6 +1,7 @@
 package com.ekrancevirmen
 
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
 
 /** Ekran koordinatında dikdörtgen (Android'den bağımsız, test edilebilsin diye). */
@@ -50,6 +51,10 @@ object KaydirmaTakipcisi {
     ): Profil {
         val hucre = (w + SUTUN - 1) / SUTUN
         val veri = IntArray(h * SUTUN)
+        // Pikselleri tek tek 3 bayt yerine tek int olarak oku (RGBA, küçük endian: 0xAABBGGRR)
+        val ib = tampon.duplicate().apply { rewind() }.order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()
+        val satirInt = satirAdim / 4
+        val pikselInt = pikselAdim / 4
         val kapali = BooleanArray(SUTUN)
         for (y in 0 until h) {
             kapali.fill(false)
@@ -59,7 +64,7 @@ object KaydirmaTakipcisi {
                 val c1 = ((m.sag - 1).coerceAtMost(w - 1)) / hucre
                 for (c in c0..c1) kapali[c] = true
             }
-            val satir = y * satirAdim
+            val satir = y * satirInt
             for (c in 0 until SUTUN) {
                 if (kapali[c]) { veri[y * SUTUN + c] = -1; continue }
                 var toplam = 0
@@ -68,10 +73,10 @@ object KaydirmaTakipcisi {
                 var x = c * hucre + ADIM_X / 2
                 val son = minOf(w, (c + 1) * hucre)
                 while (x < son) {
-                    val i = satir + x * pikselAdim
-                    val r = tampon.get(i).toInt() and 0xFF
-                    val g = tampon.get(i + 1).toInt() and 0xFF
-                    val b = tampon.get(i + 2).toInt() and 0xFF
+                    val v = ib.get(satir + x * pikselInt)
+                    val r = v and 0xFF
+                    val g = (v ushr 8) and 0xFF
+                    val b = (v ushr 16) and 0xFF
                     if ((r or g or b) == 0) {
                         siyah++
                     } else {
@@ -124,7 +129,7 @@ object KaydirmaTakipcisi {
      * @param kutular önceki karedeki çeviri kutularının yerleri. Her biri için kaydı mı
      *   (liste içeriği) yoksa sabit mi kaldı (üst başlık, alt menü) ayrı ayrı karar verilir.
      */
-    fun karsilastir(a: Profil, b: Profil, kutular: List<Bolge>): Sonuc {
+    fun karsilastir(a: Profil, b: Profil, kutular: List<Bolge>, tahminDy: Int = 0): Sonuc {
         val bos = BooleanArray(kutular.size)
         if (a.genislik != b.genislik || a.yukseklik != b.yukseklik) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos)
         val h = b.yukseklik
@@ -148,24 +153,37 @@ object KaydirmaTakipcisi {
         }
         val sd0 = skor(a, b, 0, 0, h, 1, degisen)
 
-        // 1) Kaba arama: 4 piksel adımla, satır atlayarak (hızlı)
-        val maxD = h / 3
         val minN = (sd0.n / 4).coerceAtLeast(SUTUN * 4)
-        var kabaD = 0
-        var kabaFark = Double.MAX_VALUE
-        var d = -maxD
-        while (d <= maxD) {
-            val s = skor(a, b, d, 0, h, 3, degisen)
-            if (s.n * 3 >= minN && s.fark < kabaFark) { kabaFark = s.fark; kabaD = d }
-            d += 4
+        val maxD = h / 3
+
+        /** Kaba arama (satır atlayarak) + 1 piksel hassasiyetle ince arama. */
+        fun ara(dMin: Int, dMax: Int, adim: Int): Pair<Int, Skor> {
+            var kabaD = 0
+            var kabaFark = Double.MAX_VALUE
+            var d = dMin.coerceAtLeast(-maxD)
+            while (d <= dMax.coerceAtMost(maxD)) {
+                val s = skor(a, b, d, 0, h, 3, degisen)
+                if (s.n * 3 >= minN && s.fark < kabaFark) { kabaFark = s.fark; kabaD = d }
+                d += adim
+            }
+            var enIyiD = kabaD
+            var enIyi = skor(a, b, kabaD, 0, h, 1, degisen)
+            for (dd in kabaD - adim + 1 until kabaD + adim) {
+                if (dd == kabaD) continue
+                val s = skor(a, b, dd, 0, h, 1, degisen)
+                if (s.n >= minN && s.fark < enIyi.fark) { enIyi = s; enIyiD = dd }
+            }
+            return enIyiD to enIyi
         }
-        // 2) İnce arama: kaba sonucun çevresinde 1 piksel hassasiyetle
-        var dy = kabaD
-        var iyi = skor(a, b, kabaD, 0, h, 1, degisen)
-        for (dd in kabaD - 3..kabaD + 3) {
-            if (dd == kabaD) continue
-            val s = skor(a, b, dd, 0, h, 1, degisen)
-            if (s.n >= minN && s.fark < iyi.fark) { iyi = s; dy = dd }
+        fun iyiEslesme(d: Int, s: Skor) = d != 0 && s.n >= minN && s.fark < sd0.fark * 0.5 && s.farkliOran <= 0.3
+
+        // Kaydırma kareden kareye az değişir: önce bir önceki kaymanın çevresine bak (hızlı),
+        // olmazsa tüm aralığı tara.
+        var (dy, iyi) = if (tahminDy != 0) ara(tahminDy - 64, tahminDy + 64, 2) else (0 to sd0)
+        if (!iyiEslesme(dy, iyi)) {
+            val tam = ara(-maxD, maxD, 4)
+            dy = tam.first
+            iyi = tam.second
         }
 
         // Kayma yoksa ya da kaymış hali belirgin şekilde daha iyi eşleşmiyorsa: yerinde değişim
