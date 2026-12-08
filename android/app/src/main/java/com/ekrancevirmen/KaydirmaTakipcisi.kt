@@ -89,8 +89,13 @@ object KaydirmaTakipcisi {
 
     private class Skor(val fark: Double, val farkliOran: Double, val n: Int)
 
-    /** simdiki[y] ile onceki[y - dy] karşılaştırılır (içerik dy kadar aşağı kaydıysa eşleşir). */
-    private fun skor(a: Profil, b: Profil, dy: Int, y0: Int, y1: Int, satirAtla: Int): Skor {
+    /**
+     * simdiki[y] ile onceki[y - dy] karşılaştırılır (içerik dy kadar aşağı kaydıysa eşleşir).
+     * [satirlar] verilirse sadece işaretli satırlar (simdiki karede) hesaba katılır.
+     */
+    private fun skor(
+        a: Profil, b: Profil, dy: Int, y0: Int, y1: Int, satirAtla: Int, satirlar: BooleanArray? = null,
+    ): Skor {
         var toplam = 0L
         var n = 0
         var farkli = 0
@@ -98,6 +103,7 @@ object KaydirmaTakipcisi {
         val son = minOf(y1, b.yukseklik, a.yukseklik + dy)
         var y = bas
         while (y < son) {
+            if (satirlar != null && !satirlar[y]) { y += satirAtla; continue }
             val ib = y * SUTUN
             val ia = (y - dy) * SUTUN
             for (c in 0 until SUTUN) {
@@ -128,32 +134,48 @@ object KaydirmaTakipcisi {
         if (s0.n < h * SUTUN / 20) return Sonuc(Tur.BILINMIYOR, 0, bos)
         if (s0.farkliOran < 0.003) return Sonuc(Tur.AYNI, 0, bos)
 
+        // Sadece DEĞİŞEN satırlara bak: sabit başlık/menü her zaman "kayma yok" der ve
+        // sayfanın büyük kısmı kutularla kaplıyken kaymayı bastırır.
+        val degisen = BooleanArray(h)
+        var degisenSayi = 0
+        for (y in 0 until h) {
+            val i = y * SUTUN
+            for (c in 0 until SUTUN) {
+                val va = a.veri[i + c]
+                val vb = b.veri[i + c]
+                if (va >= 0 && vb >= 0 && abs(va - vb) > FARK_ESIK) { degisen[y] = true; degisenSayi++; break }
+            }
+        }
+        val sd0 = skor(a, b, 0, 0, h, 1, degisen)
+
         // 1) Kaba arama: 4 piksel adımla, satır atlayarak (hızlı)
         val maxD = h / 3
-        val minN = s0.n / 4
+        val minN = (sd0.n / 4).coerceAtLeast(SUTUN * 4)
         var kabaD = 0
         var kabaFark = Double.MAX_VALUE
         var d = -maxD
         while (d <= maxD) {
-            val s = skor(a, b, d, 0, h, 6)
-            if (s.n * 6 >= minN && s.fark < kabaFark) { kabaFark = s.fark; kabaD = d }
+            val s = skor(a, b, d, 0, h, 3, degisen)
+            if (s.n * 3 >= minN && s.fark < kabaFark) { kabaFark = s.fark; kabaD = d }
             d += 4
         }
         // 2) İnce arama: kaba sonucun çevresinde 1 piksel hassasiyetle
         var dy = kabaD
-        var iyi = skor(a, b, kabaD, 0, h, 1)
+        var iyi = skor(a, b, kabaD, 0, h, 1, degisen)
         for (dd in kabaD - 3..kabaD + 3) {
             if (dd == kabaD) continue
-            val s = skor(a, b, dd, 0, h, 1)
+            val s = skor(a, b, dd, 0, h, 1, degisen)
             if (s.n >= minN && s.fark < iyi.fark) { iyi = s; dy = dd }
         }
 
         // Kayma yoksa ya da kaymış hali belirgin şekilde daha iyi eşleşmiyorsa: yerinde değişim
-        if (dy == 0 || iyi.fark >= s0.fark * 0.7) {
+        if (degisenSayi == 0 || dy == 0 || iyi.n < minN || iyi.fark >= sd0.fark * 0.5) {
             return Sonuc(if (s0.farkliOran > 0.25) Tur.SAHNE_DEGISTI else Tur.KUCUK_DEGISIM, 0, bos)
         }
         // Kayan sayfada bile kutu kenarları vb. biraz uyuşmazlık yaratır; gerçekten başka sayfaysa çok daha fazla
-        if (iyi.farkliOran > 0.3) return Sonuc(Tur.SAHNE_DEGISTI, 0, bos)
+        if (iyi.farkliOran > 0.3) {
+            return Sonuc(if (s0.farkliOran > 0.25) Tur.SAHNE_DEGISTI else Tur.KUCUK_DEGISIM, 0, bos)
+        }
 
         // 3) Her kutu için: çevresi kayarak mı yoksa yerinde durarak mı daha iyi eşleşiyor?
         val hareketli = BooleanArray(kutular.size) { i ->
