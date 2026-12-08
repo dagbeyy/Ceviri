@@ -510,14 +510,79 @@ class CeviriServisi : Service() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     ana.removeCallbacks(uzunBasma)
                     if (surukleniyor) balonAlaniniGuncelle()
-                    else if (e.action == MotionEvent.ACTION_UP &&
-                        e.eventTime - e.downTime < 800) canliAyarla(!canli)
+                    else if (e.action == MotionEvent.ACTION_UP && e.eventTime - e.downTime < 800) {
+                        // Çift dokunma: çevirili ekran görüntüsü. Tek dokunma: canlı çeviri aç/kapat.
+                        if (tekDokunmaBekliyor) {
+                            ana.removeCallbacks(tekDokunma)
+                            tekDokunmaBekliyor = false
+                            ekranGoruntusuAl()
+                        } else {
+                            tekDokunmaBekliyor = true
+                            ana.postDelayed(tekDokunma, 280)
+                        }
+                    }
                 }
             }
             true
         }
         wm.addView(balon, balonParams)
         balonAlaniniGuncelle()
+    }
+
+    private var tekDokunmaBekliyor = false
+    private val tekDokunma = Runnable { tekDokunmaBekliyor = false; canliAyarla(!canli) }
+
+    /**
+     * Çeviri kutuları güvenli pencere olduğu için telefonun kendi ekran görüntüsü engellenir.
+     * Bunun yerine: son kareyi al, kutuları üstüne kendimiz çiz, galeriye kaydet.
+     */
+    private fun ekranGoruntusuAl() {
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(this, "Ekran görüntüsü için Android 10 veya üstü gerekli", Toast.LENGTH_SHORT).show()
+            return
+        }
+        arka.post {
+            val kare = sonKare ?: return@post
+            val ham = try { bitmapeCevir(kare) } catch (e: Exception) { null } ?: return@post
+            ana.post {
+                val sonuc = try {
+                    val tam = Bitmap.createScaledBitmap(ham, genislik, yukseklik, true)
+                    if (tam != ham) ham.recycle()
+                    katman.ciz(android.graphics.Canvas(tam))
+                    tam
+                } catch (e: Exception) {
+                    Log.w(TAG, "Ekran görüntüsü çizilemedi", e); null
+                }
+                if (sonuc != null) isci.execute { galeriyeKaydet(sonuc) }
+            }
+        }
+    }
+
+    /** `isci` thread'i. Resimler › EkranCevirmen klasörüne kaydeder (Android 10+, izin gerekmez). */
+    private fun galeriyeKaydet(bmp: Bitmap) {
+        val ad = "ceviri_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(java.util.Date()) + ".jpg"
+        val tamam = try {
+            val degerler = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, ad)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/EkranCevirmen")
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, degerler)
+                ?: throw IllegalStateException("Kayıt açılamadı")
+            contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Ekran görüntüsü kaydedilemedi", e); false
+        } finally {
+            bmp.recycle()
+        }
+        ana.post {
+            Toast.makeText(
+                this,
+                if (tamam) "Ekran görüntüsü kaydedildi (Galeri › EkranCevirmen)" else "Ekran görüntüsü kaydedilemedi",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
     }
 
     private fun balonAlaniniGuncelle() {

@@ -129,6 +129,7 @@ class MainActivity : Activity() {
                 "• Başlat'a bas, ekran paylaşımında \"Tüm ekran\"ı seç.\n" +
                 "• Çevirmek istediğin uygulamayı aç; ekranın kenarında yuvarlak bir balon çıkar.\n" +
                 "• Balona dokun: canlı çeviri açılır/kapanır (mavi = açık).\n" +
+                "• Balona çift dokun: çevirili ekran görüntüsü galeriye kaydedilir.\n" +
                 "• Bir çeviri kutusuna dokunursan çeviriler 3 saniye gizlenir; alttaki butona basabilirsin.\n" +
                 "• Video/dizi izlerken \"Altyazı\" alanını seç: çeviri, orijinal altyazının hemen üstünde hızlıca gösterilir.\n" +
                 "• Balonu sürükleyerek taşıyabilirsin. Uzun basarsan uygulama kapanır."

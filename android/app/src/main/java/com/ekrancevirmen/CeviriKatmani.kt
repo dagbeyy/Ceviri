@@ -87,6 +87,23 @@ class CeviriKatmani(
 
     fun icerikVar() = gruplar.isNotEmpty()
 
+    /**
+     * Ekran görüntüsü için: görünen çeviri kutularını verilen tuvale ekrandaki yerlerinde çizer.
+     * (Kutular güvenli pencere olduğu için yakalanan karede siyah görünür.)
+     */
+    fun ciz(canvas: Canvas) {
+        if (!gorunur) return
+        val k = IntArray(2)
+        for (g in gruplar) {
+            if (!g.isAttachedToWindow) continue
+            g.getLocationOnScreen(k)
+            canvas.save()
+            canvas.translate(k[0].toFloat(), k[1].toFloat())
+            g.draw(canvas)
+            canvas.restore()
+        }
+    }
+
     /** Pencerelerimiz en son ne zaman eklendi/kaldırıldı/gösterildi (SystemClock.uptimeMillis). */
     @Volatile var sonDegisim = 0L
         private set
