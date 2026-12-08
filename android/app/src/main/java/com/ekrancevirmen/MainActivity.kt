@@ -38,6 +38,9 @@ class MainActivity : Activity() {
     private lateinit var aralikSecici: Spinner
     private lateinit var alanSecici: Spinner
     private lateinit var boyutSecici: Spinner
+    private lateinit var guncelleButonu: Button
+    private val guncelleme by lazy { Guncelleme(this) }
+    private var indiriliyor = false
     private lateinit var baslatButonu: Button
     private lateinit var durum: TextView
     private var varsayilanRenk = 0
@@ -108,6 +111,20 @@ class MainActivity : Activity() {
         varsayilanRenk = durum.currentTextColor
         kok.addView(durum)
 
+        guncelleButonu = Button(this).apply {
+            textSize = 15f
+            visibility = android.view.View.GONE
+            setOnClickListener { guncellemeyiIndir() }
+        }
+        kok.addView(guncelleButonu, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            topMargin = p
+        })
+        kok.addView(TextView(this).apply {
+            text = "Sürüm " + guncelleme.mevcutSurum()
+            textSize = 12f; alpha = 0.5f; gravity = Gravity.CENTER
+            setPadding(0, (6 * d).toInt(), 0, 0)
+        })
+
         kok.addView(TextView(this).apply {
             text = "Nasıl kullanılır?\n" +
                 "• Başlat'a bas, ekran paylaşımında \"Tüm ekran\"ı seç.\n" +
@@ -126,6 +143,30 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         arayuzuGuncelle()
+        if (!indiriliyor) guncelleme.kontrolEt { yeni ->
+            if (yeni == null) { guncelleButonu.visibility = android.view.View.GONE; return@kontrolEt }
+            guncelleButonu.visibility = android.view.View.VISIBLE
+            guncelleButonu.isEnabled = true
+            guncelleButonu.text = "Yeni sürüm var ($yeni) – Güncelle"
+        }
+    }
+
+    private fun guncellemeyiIndir() {
+        indiriliyor = true
+        guncelleButonu.isEnabled = false
+        guncelleButonu.text = "İndiriliyor…"
+        guncelleme.indirVeKur(
+            ilerleme = { y ->
+                guncelleButonu.text = if (y >= 100) "Kurulum açılıyor…" else "İndiriliyor… %$y"
+                if (y >= 100) { indiriliyor = false; guncelleButonu.isEnabled = true }
+            },
+            hata = { m ->
+                indiriliyor = false
+                guncelleButonu.isEnabled = true
+                guncelleButonu.text = "Tekrar dene – Güncelle"
+                durum.text = m
+            },
+        )
     }
 
     private fun secici(ogeler: List<String>) = Spinner(this).apply {

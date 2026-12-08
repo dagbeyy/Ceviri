@@ -769,7 +769,13 @@ class CeviriServisi : Service() {
                 }
             }
         } catch (e: Exception) {
+            // Örn. yazı tanıma modeli Google Play Hizmetleri'nden henüz inmedi: mevcut
+            // çevirileri silme, biraz sonra tekrar dene
             Log.w(TAG, "OCR hatası", e)
+            if (kutular.isEmpty() && !yayin.ilkYapildi) {
+                yayin.iptal = true
+                kirli = maxOf(kirli, 1)
+            }
         } finally {
             bmp.recycle()
         }

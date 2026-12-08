@@ -59,12 +59,16 @@ android {
 }
 
 dependencies {
-    // Yazı tanıma (cihaz üzerinde, internetsiz)
-    implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
-    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
-    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
-    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // Yazı tanıma (cihaz üzerinde, internetsiz). Modeller APK'ya gömülü DEĞİL: Google Play
+    // Hizmetleri bir kez indirir, tüm uygulamalar paylaşır. Böylece APK ~50 MB küçülür ve
+    // her güncelleme birkaç MB olur.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
+    // Güncelleme APK'sını kurucuya vermek için (FileProvider)
+    implementation("androidx.core:core:1.13.1")
     // Çeviri (dil paketi bir kez indirilir, sonra internetsiz çalışır)
     implementation("com.google.mlkit:translate:17.0.3")
 

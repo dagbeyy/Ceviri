@@ -51,8 +51,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk EkranCevirmen.apk
+          # Uygulama bu dosyaya bakıp güncelleme olup olmadığını anlar
+          echo "${{ github.run_number }}" > surum.txt
           gh release delete son-surum --cleanup-tag --yes || true
-          gh release create son-surum EkranCevirmen.apk \
+          gh release create son-surum EkranCevirmen.apk surum.txt \
             --title "Ekran Çevirmen (sürüm ${{ github.run_number }})" \
             --notes "Telefona kurmak için aşağıdaki EkranCevirmen.apk dosyasına dokun." \
             --target "${{ github.sha }}" --latest
