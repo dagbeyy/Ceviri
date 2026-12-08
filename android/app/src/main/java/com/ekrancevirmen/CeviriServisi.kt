@@ -73,7 +73,7 @@ class CeviriServisi : Service() {
          */
         private const val YAKALAMA_KISA_KENAR = 1080
         /** OCR'ın bir satırdan emin olma oranı bunun altındaysa satır çevrilmez (saçma çeviri yerine orijinal kalır). */
-        private const val MIN_GUVEN = 0.5f
+        private const val MIN_GUVEN = 0.3f
         /** İki kaydırma ölçümü arasında en az bu kadar süre (saniyede ~40 ölçüm). */
         private const val TAKIP_ARALIK_MS = 12L
 
@@ -153,6 +153,7 @@ class CeviriServisi : Service() {
     private lateinit var cevirmen: Translator
     private var satirAyirici = " "
     private var hedefDil: Locale = Locale.ROOT
+    private var kaynakDil: Locale = Locale.ROOT
     private val onbellek = LruCache<String, String>(3000)
     /** Çeviriler telefona kaydedilir: uygulama kapanıp açılsa da tekrar çevrilmez. */
     private var onbellekDosyasi: java.io.File? = null
@@ -227,10 +228,11 @@ class CeviriServisi : Service() {
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
         altyaziModu = prefs.getString("alan", "tum") == "alt"
-        val dosya = java.io.File(filesDir, "onbellek_${kaynak.kod}_${hedef.kod}.tsv")
+        val dosya = java.io.File(filesDir, "onbellek2_${kaynak.kod}_${hedef.kod}.tsv")
         onbellekDosyasi = dosya
         isci.execute { onbellegiYukle(dosya) }
         hedefDil = Locale.forLanguageTag(hedef.kod)
+        kaynakDil = Locale.forLanguageTag(kaynak.kod)
         cevirmen = Translation.getClient(
             TranslatorOptions.Builder()
                 .setSourceLanguage(kaynak.kod)
@@ -692,12 +694,15 @@ class CeviriServisi : Service() {
                     }
                 }
                 // Eğik yazı (logo, süs) kutuya oturmaz ve genelde yanlış okunur
-                if (blok.lines.any { abs(it.angle) > 12f }) continue
+                // Çok eğik yazı (logo, süs) kutuya oturmaz; manga balonlarındaki hafif eğim sorun değil
+                if (blok.lines.any { abs(it.angle) > 30f }) continue
                 // Emin olunmayan satırları at; bloğun çoğu şüpheliyse hiç çevirme
                 val iyi = blok.lines.filter { it.text.isNotBlank() && it.confidence >= MIN_GUVEN }
                 if (iyi.isEmpty() || iyi.size * 2 < blok.lines.size) continue
+                // Çizgi roman/manga fontlarında güven düşük çıkar ama okuma doğrudur. Düşük güvende
+                // kelimelere bak: gerçek kelimelere benziyorsa çevir, karmaşıksa atla.
                 val ortGuven = iyi.map { it.confidence }.average()
-                if (ortGuven < 0.6) continue
+                if (ortGuven < 0.65 && !kelimeyeBenziyor(iyi.joinToString(" ") { it.text })) continue
                 val satirlar = iyi.map { duzelt(it.text) }.toMutableList()
                 if (iyi.size == blok.lines.size) {
                     bloklar += Paragraf(alan, satirlar)
@@ -718,7 +723,7 @@ class CeviriServisi : Service() {
             // Önbellektekiler (anında hazır) önce, sonra yukarıdan aşağıya
             adaylar.sortWith(compareBy({ onbellek.get(it.metin) == null }, { it.alan.top }))
             val gorevler = adaylar.associate { a ->
-                a.metin to (if (onbellek.get(a.metin) == null) cevirmen.translate(a.metin) else null)
+                a.metin to (if (onbellek.get(a.metin) == null) cevirmen.translate(cumleDuzeni(a.metin)) else null)
             }
 
             // Çok yazı varsa hepsinin bitmesini bekleme: hazır olanları parça parça göster
@@ -861,6 +866,46 @@ class CeviriServisi : Service() {
         }
         // Kelime başındaki | çoğunlukla I'dır
         return sb.toString().replace(Regex("(?<![\\p{L}\\d])\\|(?=\\p{L})"), "I").replace(Regex("\\s{2,}"), " ")
+    }
+
+    /**
+     * Düşük güvenli okumanın anlamlı olup olmadığını kabaca anlar (Latin alfabesi): kelimelerin
+     * çoğu sadece harften oluşmalı ve sesli harf içermeli. "Tlie 1s wh@t" gibi çöpleri eler.
+     */
+    private fun kelimeyeBenziyor(metin: String): Boolean {
+        if (satirAyirici.isEmpty()) return true   // Çince/Japonca: bu kontrol uygulanamaz
+        val kelimeler = metin.split(Regex("\\s+"))
+            .map { it.trim { c -> !c.isLetterOrDigit() } }
+            .filter { it.isNotEmpty() }
+        if (kelimeler.isEmpty()) return false
+        val sesli = "aeiouyäöüıiéèêáàâóòôúùûíìîãõåæøAEIOUYÄÖÜIİÉÈÊÁÀÂÓÒÔÚÙÛÍÌÎÃÕÅÆØ"
+        val iyi = kelimeler.count { k ->
+            k.all { it.isLetter() || it == '\'' || it == '’' || it == '-' } &&
+                (k.length <= 2 || k.any { it in sesli })
+        }
+        return iyi * 100 >= kelimeler.size * 75
+    }
+
+    /**
+     * Tamamı BÜYÜK harfli metin (manga, başlık) çevirmeni şaşırtıyor: kelimeleri kısaltma ya da
+     * özel isim sanıyor. Çeviriden önce normal cümle düzenine çevir ("IS THAT..." → "Is that...");
+     * çeviri sonra [buyukKucukUyarla] ile tekrar büyük harfe çevrilir.
+     */
+    private fun cumleDuzeni(metin: String): String {
+        val harfler = metin.filter { it.isLetter() }
+        if (harfler.length < 4 || harfler.any { it.isLowerCase() } || satirAyirici.isEmpty()) return metin
+        val kucuk = metin.lowercase(kaynakDil)
+        val sb = StringBuilder(kucuk.length)
+        var cumleBasi = true
+        for (c in kucuk) {
+            if (cumleBasi && c.isLetter()) { sb.append(c.uppercase(kaynakDil)); cumleBasi = false; continue }
+            sb.append(c)
+            if (c == '.' || c == '!' || c == '?' || c == '…') cumleBasi = true
+        }
+        var sonuc = sb.toString()
+        // İngilizcede tek başına "i" her zaman büyük
+        if (kaynakDil.language == "en") sonuc = sonuc.replace(Regex("\\bi\\b"), "I")
+        return sonuc
     }
 
     /** Altyazının hemen üstünde, en az ekranın yarısı genişliğinde, ortalanmış şerit. */
