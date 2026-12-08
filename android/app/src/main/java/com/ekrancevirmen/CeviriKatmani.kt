@@ -66,10 +66,25 @@ class CeviriKatmani(
 
     fun icerikVar() = gorunumler.isNotEmpty()
 
+    /**
+     * Gizli kutular: pencere tamamen saydam (alpha 0) ve dokunmaları geçiriyor. Sadece
+     * View'i gizlemek yetmez: pencere dokunmayı yine yutar ve güvenli pencere ekran
+     * görüntüsünde yine siyah görünür.
+     */
     fun gorunurYap(g: Boolean) {
+        if (g == gorunur) return
         gorunur = g
-        val v = if (g) View.VISIBLE else View.INVISIBLE
-        for (k in gorunumler) k.visibility = v
+        for (k in gorunumler) {
+            gorunurlukUygula(k)
+            runCatching { wm.updateViewLayout(k, k.params) }
+        }
+    }
+
+    private fun gorunurlukUygula(k: KutuGorunumu) {
+        k.visibility = if (gorunur) View.VISIBLE else View.INVISIBLE
+        k.params.alpha = if (gorunur) 1f else 0f
+        k.params.flags = if (gorunur) k.params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        else k.params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
     }
 
     /** Yeni tarama sonucu. [nesil] sonradan gelecek konum güncellemelerini eşleştirmek için. */
@@ -141,13 +156,14 @@ class CeviriKatmani(
 
     private fun ekle(sira: Int, k: Kutu) {
         val g = KutuGorunumu(sira, k)
-        g.visibility = if (gorunur) View.VISIBLE else View.INVISIBLE
         val p = WindowManager.LayoutParams(
             g.genislik, g.yukseklik,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                // Ekran görüntüsünde siyah görünsün: kaydırma takipçisi kutuları tam yerinden tanır
+                WindowManager.LayoutParams.FLAG_SECURE,
             PixelFormat.OPAQUE
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -160,6 +176,7 @@ class CeviriKatmani(
             windowAnimations = 0
         }
         g.params = p
+        gorunurlukUygula(g)
         konumHesapla(g)
         try {
             wm.addView(g, p)

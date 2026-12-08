@@ -13,6 +13,10 @@ data class Bolge(val sol: Int, val ust: Int, val sag: Int, val alt: Int) {
 /**
  * Bir karenin özeti: her piksel satırı için [SUTUN] adet hücrenin ortalama parlaklığı.
  * -1 = maskelenmiş hücre (üstünde bizim çeviri kutumuz var, hesaba katma).
+ *
+ * Tam siyah (0,0,0) pikseller hesaba katılmaz: çeviri kutuları "güvenli" pencere olduğu
+ * için ekran görüntüsünde tam siyah görünür; böylece kutular her karede tam yerinden
+ * maskelenir. Gerçek tam siyah alanlar zaten düz renk olduğundan bilgi taşımaz.
  */
 class Profil(val genislik: Int, val yukseklik: Int, val veri: IntArray)
 
@@ -60,6 +64,7 @@ object KaydirmaTakipcisi {
                 if (kapali[c]) { veri[y * SUTUN + c] = -1; continue }
                 var toplam = 0
                 var n = 0
+                var siyah = 0
                 var x = c * hucre + ADIM_X / 2
                 val son = minOf(w, (c + 1) * hucre)
                 while (x < son) {
@@ -67,11 +72,16 @@ object KaydirmaTakipcisi {
                     val r = tampon.get(i).toInt() and 0xFF
                     val g = tampon.get(i + 1).toInt() and 0xFF
                     val b = tampon.get(i + 2).toInt() and 0xFF
-                    toplam += (r + 2 * g + b) shr 2
-                    n++
+                    if ((r or g or b) == 0) {
+                        siyah++
+                    } else {
+                        toplam += (r + 2 * g + b) shr 2
+                        n++
+                    }
                     x += ADIM_X
                 }
-                veri[y * SUTUN + c] = if (n > 0) toplam / n else -1
+                // Hücrenin yarısından fazlası kutu (siyah) ise güvenilmez
+                veri[y * SUTUN + c] = if (n > 0 && siyah * 2 <= n + siyah) toplam / n else -1
             }
         }
         return Profil(w, h, veri)

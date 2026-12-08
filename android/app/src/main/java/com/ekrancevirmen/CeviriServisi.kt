@@ -92,6 +92,8 @@ class CeviriServisi : Service() {
     private val eskiMaskeler = ArrayList<Pair<Bolge, Long>>() // yeni silinen kutular (bitiş zamanı)
     private var sonDy = 0
     private var hareketSayaci = 0
+    private val aktifRenk = ArrayList<Int>()            // kutuların arka plan renkleri
+    private var sonucZamani = 0L
 
     // ---- Thread'ler arası
     /** 0: temiz, 1: yerinde küçük değişim, 2: kaydırma / yeni sayfa */
@@ -100,6 +102,13 @@ class CeviriServisi : Service() {
     @Volatile private var balonAlani = Bolge(0, 0, 0, 0)
     @Volatile private var canli = false
     @Volatile private var modelHazir = false
+    /**
+     * Kutular (güvenli pencere) ekran görüntüsünde siyah görünüyor mu?
+     * true: kutular kayarken görünür kalır, takipçi siyah alanları atlar.
+     * false/null (bilinmiyor): yedek mod — kaydırırken kutular gizlenir, durunca yeni yerinde görünür.
+     */
+    @Volatile private var guvenliMod: Boolean? = null
+    @Volatile private var kutularGorunur = true
 
     // ---- Ana thread
     private var genislik = 0
@@ -111,6 +120,8 @@ class CeviriServisi : Service() {
     private var mesgul = false
     /** Kullanıcı bir kutuya dokundu: çeviriler kısa süre gizli, orijinal görünüyor. */
     private var duraklatildi = false
+    /** Yedek mod: kaydırma sırasında kutular gizli. */
+    private var gizliKaydirma = false
     private var ipucuGosterildi = false
     private var sonTarama = 0L
     private var aralikMs = 1000L
@@ -259,9 +270,10 @@ class CeviriServisi : Service() {
         // Kendi kutularımızın üstünü maskele ki onların değişimi "ekran değişti" sayılmasın.
         // Kutular hız tahminiyle yazıyla aynı yerde çizildiği için küçük bir pay yeterli.
         // (Pay büyük olursa hızlı kaydırmada tüm ekran maskelenir ve takip kopar.)
+        // Güvenli modda kutular karede siyah göründüğü için kendiliğinden atlanır, maske gerekmez.
         val pay = 8 + abs(sonDy)
         val maske = ArrayList<Bolge>(aktif.size + eskiMaskeler.size + 1)
-        for (k in aktif) maske += k.genisletDikey(8, pay)
+        if (guvenliMod != true && kutularGorunur) for (k in aktif) maske += k.genisletDikey(8, pay)
         for (m in eskiMaskeler) maske += m.first
         maske += balonAlani.genislet(16)
 
@@ -282,6 +294,15 @@ class CeviriServisi : Service() {
                 hareketSayaci++
                 sonHareket = simdi
                 kirli = 2
+                if (guvenliMod != true && kutularGorunur && aktif.isNotEmpty()) {
+                    // Yedek mod: kutuları kaydırma bitene kadar gizle. Gizlenme birkaç kare
+                    // sürebileceği için bu arada eski yerlerini geniş maskele.
+                    val bitis = simdi + 300
+                    for (k in aktif) eskiMaskeler += k.genisletDikey(8, 8 + 3 * abs(s.dy)) to bitis
+                    ana.post {
+                        if (!gizliKaydirma) { gizliKaydirma = true; kutulariGoster(false) }
+                    }
+                }
                 for (i in aktif.indices) if (s.hareketli[i]) aktif[i] = aktif[i].kaydir(s.dy)
                 val n = nesil
                 val kopya = ArrayList(aktif)
@@ -304,6 +325,7 @@ class CeviriServisi : Service() {
         val bitis = SystemClock.uptimeMillis() + 600
         for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
         aktif.clear()
+        aktifRenk.clear()
         nesil++
         val n = nesil
         ana.post { if (::katman.isInitialized) katman.kutulariAyarla(n, emptyList()) }
@@ -395,6 +417,8 @@ class CeviriServisi : Service() {
         )
         ana.removeCallbacks(dongu)
         if (acik) {
+            gizliKaydirma = false
+            kutulariGoster(true)
             kirli = 2
             sonHareket = 0
             ana.post(dongu)
@@ -424,9 +448,9 @@ class CeviriServisi : Service() {
         mesgul = true
         kirli = 0
         sonTarama = SystemClock.uptimeMillis()
-        val gizlendi = katman.icerikVar()
+        val gizlendi = katman.icerikVar() && kutularGorunur
         val gizlemeZamani = SystemClock.uptimeMillis()
-        if (gizlendi) katman.gorunurYap(false)
+        if (gizlendi) kutulariGoster(false)
         arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0) }, if (gizlendi) 50 else 0)
     }
 
@@ -440,7 +464,7 @@ class CeviriServisi : Service() {
                 return
             }
             if (kare == null) {
-                ana.post { katman.gorunurYap(!duraklatildi); mesgul = false }
+                ana.post { gizliKaydirma = false; kutulariGoster(!duraklatildi); mesgul = false }
                 return
             }
         }
@@ -448,7 +472,8 @@ class CeviriServisi : Service() {
         val bmp = try { bitmapeCevir(kare) } catch (e: Exception) {
             Log.w(TAG, "Kare okunamadı", e); null
         }
-        ana.post { katman.gorunurYap(!duraklatildi) }
+        // Temiz kare alındı: kutuları (yedek modda kaydırmadan sonra takip edilen yeni yerlerinde) göster
+        ana.post { gizliKaydirma = false; kutulariGoster(!duraklatildi) }
         if (bmp == null) { ana.post { mesgul = false }; return }
         isci.execute { analizEt(bmp, sayac) }
     }
@@ -512,14 +537,64 @@ class CeviriServisi : Service() {
             val bitis = SystemClock.uptimeMillis() + 600
             for (k in aktif) eskiMaskeler += k.genislet(12) to bitis
             aktif.clear()
-            kutular.forEach { aktif += it.alan }
+            aktifRenk.clear()
+            kutular.forEach { aktif += it.alan; aktifRenk += it.arkaRenk }
             nesil++
             val n = nesil
+            sonucZamani = SystemClock.uptimeMillis()
             ana.post {
                 if (canli && calisiyor) katman.kutulariAyarla(n, kutular)
                 mesgul = false
             }
+            if (guvenliMod == null && kutular.isNotEmpty()) arka.postDelayed({ guvenlikKontrol(n, 0) }, 400)
         }
+    }
+
+    /**
+     * `arka` thread'i. Kutular ekrandayken alınan karede kutuların içi tam siyah mı?
+     * Evet ise bu telefonda güvenli pencere hilesi çalışıyor: kutular kayarken görünür kalabilir.
+     */
+    private fun guvenlikKontrol(n: Int, deneme: Int) {
+        if (guvenliMod != null || n != nesil || aktif.isEmpty()) return
+        val kare = sonKare
+        if (kare == null || !kutularGorunur || sonKareZamani < sonucZamani + 50) {
+            if (deneme < 5) arka.postDelayed({ guvenlikKontrol(n, deneme + 1) }, 300)
+            return
+        }
+        val d = kare.planes[0]
+        val tampon = d.buffer
+        var siyah = 0
+        var toplam = 0
+        for (i in aktif.indices) {
+            if (toplam >= 54) break
+            if (parlaklik(aktifRenk[i]) < 40) continue // kutu zaten koyu renkse karar verdirmez
+            val k = aktif[i]
+            for (fx in 1..3) for (fy in 1..3) {
+                val x = k.sol + (k.sag - k.sol) * fx / 4
+                val y = k.ust + (k.alt - k.ust) * fy / 4
+                if (x !in 0 until kare.width || y !in 0 until kare.height) continue
+                val j = y * d.rowStride + x * d.pixelStride
+                val r = tampon.get(j).toInt() and 0xFF
+                val g = tampon.get(j + 1).toInt() and 0xFF
+                val b = tampon.get(j + 2).toInt() and 0xFF
+                toplam++
+                if ((r or g or b) == 0) siyah++
+            }
+        }
+        if (toplam < 9) return // sonraki çeviride tekrar dene
+        val oran = siyah.toDouble() / toplam
+        guvenliMod = when {
+            oran >= 0.7 -> true
+            oran <= 0.2 -> false
+            else -> null
+        }
+        Log.i(TAG, "Güvenli mod: $guvenliMod (siyah oranı $oran)")
+    }
+
+    /** Ana thread. */
+    private fun kutulariGoster(g: Boolean) {
+        kutularGorunur = g
+        katman.gorunurYap(g)
     }
 
     /** Yazı bloğunun hemen çevresinden örnek alıp baskın arka plan rengini bulur. */
@@ -547,14 +622,14 @@ class CeviriServisi : Service() {
             Toast.makeText(this, "Orijinal yazı 3 saniye gösteriliyor", Toast.LENGTH_SHORT).show()
         }
         duraklatildi = true
-        katman.gorunurYap(false)
+        kutulariGoster(false)
         ana.removeCallbacks(devamEt)
         ana.postDelayed(devamEt, 3000)
     }
 
     private val devamEt = Runnable {
         duraklatildi = false
-        if (!mesgul) katman.gorunurYap(true)
+        if (!mesgul && !gizliKaydirma) kutulariGoster(true)
         kirli = 2 // bu arada ekran değişmiş olabilir
     }
 
