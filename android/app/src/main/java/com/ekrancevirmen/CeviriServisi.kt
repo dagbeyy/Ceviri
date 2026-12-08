@@ -568,7 +568,16 @@ class CeviriServisi : Service() {
                 val sonuc = try {
                     val tam = Bitmap.createScaledBitmap(ham, genislik, yukseklik, true)
                     if (tam != ham) ham.recycle()
-                    katman.ciz(android.graphics.Canvas(tam))
+                    val tuval = android.graphics.Canvas(tam)
+                    katman.ciz(tuval)
+                    // Bilgi penceresi de güvenli pencere: karede siyah, kendimiz çizelim
+                    bilgiPenceresi?.let { b ->
+                        if (b.isAttachedToWindow) {
+                            val k = IntArray(2)
+                            b.getLocationOnScreen(k)
+                            tuval.save(); tuval.translate(k[0].toFloat(), k[1].toFloat()); b.draw(tuval); tuval.restore()
+                        }
+                    }
                     tam
                 } catch (e: Exception) {
                     Log.w(TAG, "Ekran görüntüsü çizilemedi", e); null
