@@ -17,7 +17,24 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    // Sabit imza: GitHub'daki IMZA_ANAHTARI sırrı varsa derleme onunla imzalanır,
+    // böylece her yeni sürüm eskisinin üstüne kurulabilir.
+    val imzaDosyasi = System.getenv("IMZA_DOSYASI")
+    signingConfigs {
+        if (imzaDosyasi != null) {
+            create("sabit") {
+                storeFile = file(imzaDosyasi)
+                storePassword = "ekrancevirmen"
+                keyAlias = "ekrancevirmen"
+                keyPassword = "ekrancevirmen"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (imzaDosyasi != null) signingConfig = signingConfigs.getByName("sabit")
+        }
         release {
             isMinifyEnabled = false
             // Kendi imzanla imzalamak istersen burayı değiştir; şimdilik debug imzası

@@ -17,6 +17,17 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: İmza anahtarını hazırla
+        env:
+          IMZA_ANAHTARI: ${{ secrets.IMZA_ANAHTARI }}
+        run: |
+          if [ -n "$IMZA_ANAHTARI" ]; then
+            echo "$IMZA_ANAHTARI" | base64 -d > "$RUNNER_TEMP/imza.jks"
+            echo "IMZA_DOSYASI=$RUNNER_TEMP/imza.jks" >> "$GITHUB_ENV"
+            echo "Sabit imza anahtarı kullanılıyor."
+          else
+            echo "::warning::IMZA_ANAHTARI sırrı yok; her derleme farklı imzalanır."
+          fi
       - name: APK derle
         run: |
           chmod +x gradlew
