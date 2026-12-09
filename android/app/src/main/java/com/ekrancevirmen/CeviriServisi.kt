@@ -783,6 +783,7 @@ class CeviriServisi : Service() {
             val balonA = balonAlani
             val balonR = Rect(balonA.sol, balonA.ust, balonA.sag, balonA.alt)
             // Önce bütün blokları topla, önbellekte olmayanların hepsini AYNI ANDA çeviriye gönder
+            var yenidenOkumaHakki = 6   // tarama başına (her biri ~0.1 sn)
             class Aday(val alan: Rect, val metin: String, val satir: Int, val satirlar: List<String>, val ham: String)
             val bloklar = ArrayList<Paragraf>()
             for (blok in sonuc.textBlocks) {
@@ -812,20 +813,34 @@ class CeviriServisi : Service() {
                 // Eğik yazı (logo, süs) kutuya oturmaz ve genelde yanlış okunur
                 // Çok eğik yazı (logo, süs) kutuya oturmaz; manga balonlarındaki hafif eğim sorun değil
                 if (blok.lines.any { abs(it.angle) > 30f }) continue
+                // Okuma motoru emin değilse (küçük, eğik, el yazısı): bölgeyi büyütüp düzleştirip
+                // tekrar okut; daha emin okuma çıkarsa onu kullan
+                var kaynakSatirlar: List<Text.Line> = blok.lines
+                var yenidenOkundu = false
+                val ilkGuven = blok.lines.map { it.confidence }.average()
+                if (ilkGuven < 0.8 && yenidenOkumaHakki > 0) {
+                    yenidenOkumaHakki--
+                    val aci = blok.lines.map { it.angle }.average().toFloat()
+                    val yeni = yenidenOku(bmp, alan, aci)
+                    if (yeni != null && yeni.isNotEmpty() && yeni.map { it.confidence }.average() > ilkGuven + 0.05) {
+                        kaynakSatirlar = yeni
+                        yenidenOkundu = true
+                    }
+                }
                 // Emin olunmayan satırları at; bloğun çoğu şüpheliyse hiç çevirme
                 // Satırı düzelt; güveni düşük olsa bile düzeltilmiş hali gerçek kelimelere
                 // benziyorsa tut (bulanık manga yazısında ilk satır böyle düşüyordu)
-                val duzeltilmis = blok.lines.filter { it.text.isNotBlank() }.map { it to duzelt(yazimiDuzelt(it)) }
+                val duzeltilmis = kaynakSatirlar.filter { it.text.isNotBlank() }.map { it to duzelt(yazimiDuzelt(it)) }
                 val tutulan = duzeltilmis.filter { (l, d) -> l.confidence >= MIN_GUVEN || kelimeyeBenziyor(d) }
                 val iyi = tutulan.map { it.first }
-                if (iyi.isEmpty() || iyi.size * 2 < blok.lines.size) continue
+                if (iyi.isEmpty() || iyi.size * 2 < kaynakSatirlar.size) continue
                 // Çizgi roman/manga fontlarında güven düşük çıkar ama okuma doğrudur. Düşük güvende
                 // kelimelere bak: gerçek kelimelere benziyorsa çevir, karmaşıksa atla.
                 val satirlar = tutulan.map { it.second }.toMutableList()
                 val hamSatirlar = iyi.map { it.text }
                 val ortGuven = iyi.map { it.confidence }.average()
                 if (ortGuven < 0.65 && !kelimeyeBenziyor(satirlar.joinToString(" "))) continue
-                if (iyi.size == blok.lines.size) {
+                if (iyi.size == kaynakSatirlar.size || yenidenOkundu) {
                     bloklar += Paragraf(alan, satirlar, hamSatirlar.toMutableList())
                 } else {
                     // Sadece iyi satırların alanını kapla
@@ -923,6 +938,35 @@ class CeviriServisi : Service() {
         }
         yayinla(yayin, sayac, mevcut != null, kutular, alanlar, kaynaklar, son = true)
         if (onbellekDegisti && SystemClock.uptimeMillis() - sonKayit > 10_000) onbellegiKaydet()
+    }
+
+    /**
+     * `isci` thread'i. Bir bloğu kenar payıyla kesip 2 kat büyütür, eğikse düzleştirir ve
+     * yeniden okutur. Küçük ve eğik el yazısında okuma belirgin şekilde iyileşiyor.
+     */
+    private fun yenidenOku(bmp: Bitmap, alan: Rect, aci: Float): List<Text.Line>? {
+        val pay = alan.height() / 4 + 8
+        val k = Rect(alan.left - pay, alan.top - pay, alan.right + pay, alan.bottom + pay)
+        if (!k.intersect(0, 0, bmp.width, bmp.height) || k.width() < 8 || k.height() < 8) return null
+        // Zaten büyük yazıyı büyütme (yavaşlatır, faydası yok)
+        val olcek = if (k.height() > 400) 1f else 2f
+        val m = android.graphics.Matrix().apply {
+            postScale(olcek, olcek)
+            if (abs(aci) > 3f) postRotate(-aci)
+        }
+        return try {
+            val parca = Bitmap.createBitmap(bmp, k.left, k.top, k.width(), k.height(), m, true)
+            try {
+                Tasks.await(tanimayici.process(InputImage.fromBitmap(parca, 0)), 3, TimeUnit.SECONDS)
+                    .textBlocks.flatMap { it.lines }
+                    .filter { it.text.isNotBlank() }
+                    .sortedBy { it.boundingBox?.top ?: 0 }
+            } finally {
+                parca.recycle()
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** OCR bloğu (yakalama koordinatı) ve satırları; paragraf birleştirmede büyür. */

@@ -51,6 +51,11 @@ class YazimDuzelticiTest {
         assertEquals("Ho much", d.duzelt("Ho much"))
     }
 
+    @Test fun elYazisiKarisikliklari() {
+        assertEquals("Why should we?", d.duzelt("Whu should we?"))
+        assertEquals("It's not even theft, is it?", d.duzelt("It's not evev thert, is it?"))
+    }
+
     @Test fun fVePKarisikligi() {
         assertEquals("FRONT", d.duzelt("PRONT"))
     }
