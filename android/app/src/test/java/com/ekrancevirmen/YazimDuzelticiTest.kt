@@ -19,7 +19,7 @@ class YazimDuzelticiTest {
     @Test fun ekrandakiCumle() {
         assertEquals(
             "ATTENTION, PLAYERS! THIS IS A WARNING! STOP FIGHTING IMMEDIATELY!",
-            d.duzelt("ATTTONTTON, PLAYERS / THLS IS A WARNING! STOP FCHTTNG IMMEDIATELY!"),
+            d.noktalama(d.duzelt("ATTTONTTON, PLAYERS / THLS IS A WARNING! STOP FCHTTNG IMMEDIATELY!")),
         )
     }
 
@@ -41,6 +41,14 @@ class YazimDuzelticiTest {
     @Test fun ozelIsimlerVeKisaltmalarBozulmaz() {
         val s = "NARUTO AND SASUKE, LUFFY! DONT GO, HP IS LOW"
         assertEquals(s, d.duzelt(s))
+    }
+
+    @Test fun normalYaziyaCesurDuzeltmeYapilmaz() {
+        val s = "How much does it pay? Why should we? It's not even theft, is it?"
+        assertEquals(s, d.noktalama(d.duzelt(s)))
+        // Küçük harfli el yazısında / gerçek eğik çizgi kalır, kısa kelimeye dokunulmaz
+        assertEquals("Pa/", d.noktalama(d.duzelt("Pa/")))
+        assertEquals("Ho much", d.duzelt("Ho much"))
     }
 
     @Test fun fVePKarisikligi() {

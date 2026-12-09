@@ -85,12 +85,22 @@ class YazimDuzeltici private constructor(
      * Bir metindeki tüm kelimeleri gerekirse düzeltir.
      * @param supheli OCR bu metinden emin değilse true: daha cesur düzeltme yapılır.
      */
-    fun duzelt(metin: String, supheli: Boolean = true): String {
-        var t = metin
-        // "PLAYERS/" ya da "PLAYERS /": manga fontunda ünlem / olarak okunuyor
-        t = t.replace(Regex("(?<=\\p{L})\\s?/(?=\\s|$)"), "!")
-        t = t.replace(Regex("(?<=\\p{L})\\s?\\|(?=\\s|$)"), "!")
-        return Regex("[\\p{L}'’]+").replace(t) { m -> kelimeyiDuzelt(m.value, supheli) }
+    fun duzelt(metin: String, supheli: Boolean = true): String =
+        Regex("[\\p{L}'’]+").replace(metin) { m ->
+            // Cesur düzeltme sadece TAMAMI BÜYÜK harfli kelimede (manga/çizgi roman fontu).
+            // Normal ya da el yazısı stilindeki metinde sadece tek harf karışıklığı.
+            val buyuk = m.value.count { it.isLetter() } >= 2 && m.value.none { it.isLowerCase() }
+            kelimeyiDuzelt(m.value, supheli && buyuk)
+        }
+
+    /**
+     * Satır düzeyinde noktalama: manga fontunda ünlem "/" ya da "|" okunuyor ("PLAYERS /").
+     * Sadece büyük harfli satırda (normal yazıda / gerçek bir eğik çizgi olabilir).
+     */
+    fun noktalama(satir: String): String {
+        val harfler = satir.filter { it.isLetter() }
+        if (harfler.length < 3 || harfler.count { it.isUpperCase() } * 10 < harfler.length * 9) return satir
+        return satir.replace(Regex("(?<=\\p{L})\\s?[/|](?=\\s|$)"), "!")
     }
 
     private fun kelimeyiDuzelt(kelime: String, supheli: Boolean): String {
@@ -98,6 +108,10 @@ class YazimDuzeltici private constructor(
         if (kucuk.length == 1) {
             // Tek başına T/L/J/l çoğunlukla "I"
             return if (kucuk[0] in "tlj" && kelime[0].isUpperCase() && supheli) "I" else kelime
+        }
+        if (!supheli && kucuk.length <= 3) {
+            // Kısa, normal yazılı kelimeye dokunma (isim, kısaltma, el yazısı)
+            return kelime
         }
         if (sozluk.containsKey(kucuk) || kucuk.length > EN_UZUN) return kelime
         // Kesme işaretli halleri: "DON'T" sözlükte, "PLAYER'S" → "player" + 's

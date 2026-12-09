@@ -1051,8 +1051,8 @@ class CeviriServisi : Service() {
      */
     private fun yazimiDuzelt(satir: Text.Line): String {
         val d = duzeltici ?: return satir.text
-        if (satir.elements.isEmpty()) return d.duzelt(satir.text, satir.confidence < 0.9f)
-        return satir.elements.joinToString(" ") { e -> d.duzelt(e.text, e.confidence < 0.85f) }
+        if (satir.elements.isEmpty()) return d.noktalama(d.duzelt(satir.text, satir.confidence < 0.9f))
+        return d.noktalama(satir.elements.joinToString(" ") { e -> d.duzelt(e.text, e.confidence < 0.85f) })
     }
 
     /**
