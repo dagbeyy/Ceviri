@@ -243,11 +243,11 @@ class CeviriServisi : Service() {
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
         altyaziModu = prefs.getString("alan", "tum") == "alt"
-        val dosya = java.io.File(filesDir, "onbellek5_${kaynak.kod}_${hedef.kod}.tsv")
+        val dosya = java.io.File(filesDir, "onbellek6_${kaynak.kod}_${hedef.kod}.tsv")
         onbellekDosyasi = dosya
         isci.execute {
             // Eski sürüm önbellekleri (hatalı çeviriler içerebilir) silinsin
-            filesDir.listFiles()?.filter { it.name.startsWith("onbellek") && !it.name.startsWith("onbellek5_") }
+            filesDir.listFiles()?.filter { it.name.startsWith("onbellek") && !it.name.startsWith("onbellek6_") }
                 ?.forEach { it.delete() }
             onbellegiYukle(dosya)
         }
@@ -1121,6 +1121,11 @@ class CeviriServisi : Service() {
      */
     private fun eksikseParcalaCevir(metin: String, ceviri: String, satirlar: List<String>): String {
         if (satirlar.size < 2 || satirAyirici.isEmpty()) return ceviri
+        // Sadece YARIM kalmış cümlelerde: tam cümlede çeviri kısa olabilir (Türkçe eklemeli bir dil,
+        // "We've subdued the player who was on a rampage" → 5 kelime). Satır satır çevirmek
+        // tam cümleyi bozuyordu ("Biz bastırdık oyuncu olan oyuncu bir öfke üzerinde").
+        val son = metin.trimEnd().lastOrNull { !it.isWhitespace() && it != '"' && it != '”' && it != ')' }
+        if (son == '.' || son == '!' || son == '?' || son == '…') return ceviri
         val kaynakK = metin.split(' ').count { k -> k.any { it.isLetter() } }
         val ceviriK = ceviri.split(' ').count { k -> k.any { it.isLetter() } }
         if (kaynakK < 5 || ceviriK * 100 >= kaynakK * 45) return ceviri
