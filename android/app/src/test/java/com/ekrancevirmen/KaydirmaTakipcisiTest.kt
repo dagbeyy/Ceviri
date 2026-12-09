@@ -118,6 +118,9 @@ class KaydirmaTakipcisiTest {
         for (y in 1800 until 1850) for (x in 200 until 900) b2.put((y * w + x) * 4 + 1, if (x % 9 < 4) 0 else -1)
         val s = KaydirmaTakipcisi.karsilastir(profil(b1), profil(b2), emptyList())
         assertEquals(Tur.KUCUK_DEGISIM, s.tur)
+        // Sadece değişen satırlar yeniden okunacak
+        assertTrue(s.degisenUst in 1790..1800)
+        assertTrue(s.degisenAlt in 1850..1860)
     }
 
     /** Güvenli çeviri kutuları ekran görüntüsünde tam siyah görünür. */

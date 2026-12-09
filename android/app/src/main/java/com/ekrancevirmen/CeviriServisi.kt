@@ -172,6 +172,8 @@ class CeviriServisi : Service() {
     // Artımlı taramada sadece bu şerit okunur (ekranın tamamı yerine): çok daha hızlı.
     // Sadece `arka` thread'i.
     private val kirliSeritler = ArrayList<IntArray>()
+    /** Kirli şeritlerin toplam yüksekliği (ana thread de okur; listeye dokunmadan). */
+    @Volatile private var kirliSeritToplam = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -393,7 +395,9 @@ class CeviriServisi : Service() {
             Tur.AYNI -> Unit
             Tur.KUCUK_DEGISIM -> if (!kendiDegisimimiz) {
                 if (kirli == 0) kirli = 1
-                seritEkle(0, img.height)   // yerinde değişim herhangi bir yerde olabilir
+                // Sadece değişen satırları yeniden oku (bütün ekranı değil): çok daha hızlı
+                if (s.degisenUst >= 0) seritEkle(s.degisenUst - 24, s.degisenAlt + 24)
+                else seritEkle(0, img.height)
                 bayatlariSil(s.bayat, simdi)
             }
             Tur.KAYDI -> {
@@ -658,7 +662,7 @@ class CeviriServisi : Service() {
             val aralik = if (altyaziModu) ALTYAZI_ARALIK_MS else aralikMs
             val vakitGeldi = k == 2 || simdi - sonTarama >= aralik
             if (!mesgul && !duraklatildi && modelHazir && k > 0 && sakin && vakitGeldi) taramaBaslat()
-            ana.postDelayed(this, 100)
+            ana.postDelayed(this, 50)
         }
     }
 
@@ -673,12 +677,16 @@ class CeviriServisi : Service() {
         // Güvenli modda kutular ekran görüntüsünde siyah görünür, OCR onları okuyamaz.
         // Kaydırmadan sonra sadece YENİ gelen yazıları oku: kutuları gizlemeye gerek yok,
         // hem yanıp sönme olmaz hem de beklemeden hemen taranır.
-        val artimli = icerik && guvenliMod == true && k == 2 && !sabitKaldi
+        // Yerinde küçük değişimde de (örn. yeni mesaj, açılan menü) sadece değişen şerit okunur.
+        val yakH = yakalamaY.takeIf { it > 0 } ?: Int.MAX_VALUE
+        val toplam = kirliSeritToplam
+        val kucukSerit = toplam in 1 until (yakH.toLong() * 6 / 10)
+        val artimli = icerik && guvenliMod == true && !sabitKaldi && (k == 2 || kucukSerit)
         if (!artimli) sabitKaldi = false
         val gizlendi = icerik && !artimli
         val gizlemeZamani = SystemClock.uptimeMillis()
         if (gizlendi) kutulariGoster(false)
-        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0, artimli) }, if (gizlendi) 50 else 0)
+        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0, artimli) }, if (gizlendi) 30 else 0)
     }
 
     /** `arka` thread'i. Katman gizlendikten sonra gelen ilk kareyi bekler. */
@@ -686,8 +694,8 @@ class CeviriServisi : Service() {
         val kare = sonKare
         val kareEski = temizKareGerekli && sonKareZamani <= gizlemeZamani + 30
         if (kare == null || kareEski) {
-            if (deneme < 8) {
-                arka.postDelayed({ kareyiAl(gizlemeZamani, temizKareGerekli, deneme + 1, artimli) }, 40)
+            if (deneme < 20) {
+                arka.postDelayed({ kareyiAl(gizlemeZamani, temizKareGerekli, deneme + 1, artimli) }, 16)
                 return
             }
             if (kare == null) {
@@ -1209,12 +1217,14 @@ class CeviriServisi : Service() {
             if (son != null && s[0] <= son[1]) son[1] = maxOf(son[1], s[1]) else birlesik += s.copyOf()
         }
         kirliSeritler.clear(); kirliSeritler += birlesik
+        kirliSeritToplam = birlesik.sumOf { it[1] - it[0] }
     }
 
     /** `arka` thread'i. Sayfa dy kaydı: eski şeritler de kayar, kenardan yeni bir şerit girer. */
     private fun seritleriKaydir(dy: Int, h: Int) {
         val eski = kirliSeritler.map { intArrayOf(it[0] + dy, it[1] + dy) }
         kirliSeritler.clear()
+        kirliSeritToplam = 0
         for (s in eski) seritEkle(s[0], s[1])
         // Sabit alt menü/üst başlık olabileceği için kenardan biraz daha geniş bir şerit
         val pay = h / 5 + 32
@@ -1291,6 +1301,7 @@ class CeviriServisi : Service() {
                 // Bu tarama ekranın güncel halini okudu: okunması gereken şerit kalmadı
                 y.ilkUygulandi = true
                 kirliSeritler.clear()
+                kirliSeritToplam = 0
             }
             if (sil != null && sil.size == aktif.size && sil.any { it }) {
                 for (i in aktif.indices) if (sil[i]) seritEkle(aktif[i].ust - 16, aktif[i].alt + 16)

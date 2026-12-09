@@ -48,7 +48,11 @@ object KaydirmaTakipcisi {
      * @param hareketli her kutu kaydı mı (sayfa içeriği) yoksa yerinde mi kaldı (sabit başlık/menü)
      * @param bayat her kutu için: çevresindeki yazı değişti, çeviri artık geçersiz → hemen kaldır
      */
-    class Sonuc(val tur: Tur, val dy: Int, val hareketli: BooleanArray, val bayat: BooleanArray)
+    class Sonuc(
+        val tur: Tur, val dy: Int, val hareketli: BooleanArray, val bayat: BooleanArray,
+        /** KUCUK_DEGISIM'de değişen satırların aralığı (yoksa -1): sadece orası yeniden okunur. */
+        val degisenUst: Int = -1, val degisenAlt: Int = -1,
+    )
 
     /** Kutunun çevresi bu orandan fazla değiştiyse çevirisi bayatlamıştır. */
     private const val BAYAT_ORAN = 0.12
@@ -163,14 +167,22 @@ object KaydirmaTakipcisi {
         // sayfanın büyük kısmı kutularla kaplıyken kaymayı bastırır.
         val degisen = BooleanArray(h)
         var degisenSayi = 0
+        var degisenUst = -1
+        var degisenAlt = -1
         for (y in 0 until h) {
             val i = y * SUTUN
             for (c in 0 until SUTUN) {
                 val va = a.veri[i + c]
                 val vb = b.veri[i + c]
-                if (va >= 0 && vb >= 0 && abs(va - vb) > FARK_ESIK) { degisen[y] = true; degisenSayi++; break }
+                if (va >= 0 && vb >= 0 && abs(va - vb) > FARK_ESIK) {
+                    degisen[y] = true; degisenSayi++
+                    if (degisenUst < 0) degisenUst = y
+                    degisenAlt = y + 1
+                    break
+                }
             }
         }
+        fun kucukDegisim() = Sonuc(Tur.KUCUK_DEGISIM, 0, bos, yerindeBayat(), degisenUst, degisenAlt)
         val sd0 = skor(a, b, 0, 0, h, 1, degisen)
 
         val minN = (sd0.n / 4).coerceAtLeast(SUTUN * 4)
@@ -209,12 +221,12 @@ object KaydirmaTakipcisi {
         // Kayma yoksa ya da kaymış hali belirgin şekilde daha iyi eşleşmiyorsa: yerinde değişim
         if (degisenSayi == 0 || dy == 0 || iyi.n < minN || iyi.fark >= sd0.fark * 0.5) {
             return if (s0.farkliOran > 0.25) Sonuc(Tur.SAHNE_DEGISTI, 0, bos, hepsi)
-            else Sonuc(Tur.KUCUK_DEGISIM, 0, bos, yerindeBayat())
+            else kucukDegisim()
         }
         // Kayan sayfada bile kutu kenarları vb. biraz uyuşmazlık yaratır; gerçekten başka sayfaysa çok daha fazla
         if (iyi.farkliOran > 0.3) {
             return if (s0.farkliOran > 0.25) Sonuc(Tur.SAHNE_DEGISTI, 0, bos, hepsi)
-            else Sonuc(Tur.KUCUK_DEGISIM, 0, bos, yerindeBayat())
+            else kucukDegisim()
         }
 
         // 3) Her kutu için: çevresi kayarak mı yoksa yerinde durarak mı daha iyi eşleşiyor?
