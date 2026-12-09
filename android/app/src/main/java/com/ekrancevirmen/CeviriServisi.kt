@@ -176,6 +176,10 @@ class CeviriServisi : Service() {
     @Volatile private var kirliSeritToplam = 0
     /** Ana thread: son tam (bütün ekran) taramanın zamanı. */
     private var sonTamTarama = 0L
+    /** Kaydırmadan sonra kutular yerinde mi diye bir tam okuma gerekiyor (arka yazar, ana okur). */
+    @Volatile private var dogrulamaGerekli = false
+    /** Ana thread: bir sonraki tarama bütün ekranı (kutular gizli) okusun. */
+    private var tamIste = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -404,6 +408,7 @@ class CeviriServisi : Service() {
                 bayatlariSil(s.bayat, simdi)
             }
             Tur.KAYDI -> {
+                if (guvenliMod == true && aktif.isNotEmpty()) dogrulamaGerekli = true
                 seritleriKaydir(s.dy, img.height)
                 hareketSayaci++
                 sonHareket = simdi
@@ -663,8 +668,15 @@ class CeviriServisi : Service() {
             // Kaydırma/yeni sayfa: durur durmaz tara. Yerinde değişim: seçilen hızda tara.
             // Altyazı modunda kutular altyazıyı örtmediği için gizlemeden sık sık okunabilir
             val aralik = if (altyaziModu) ALTYAZI_ARALIK_MS else aralikMs
-            val vakitGeldi = k == 2 || simdi - sonTarama >= aralik
-            if (!mesgul && !duraklatildi && modelHazir && k > 0 && sakin && vakitGeldi) taramaBaslat()
+            // Kaydırma bittikten bir süre sonra bütün ekranı bir kez baştan oku: takip yanılıp
+            // yanlış yerde bıraktığı kutular düzelir, altlarında kalan yazılar da çevrilir
+            if (dogrulamaGerekli && k == 0 && !mesgul && !altyaziModu && simdi - sonHareket > 700) {
+                dogrulamaGerekli = false
+                tamIste = true
+                kirli = 1
+            }
+            val vakitGeldi = kirli == 2 || simdi - sonTarama >= aralik || tamIste
+            if (!mesgul && !duraklatildi && modelHazir && kirli > 0 && sakin && vakitGeldi) taramaBaslat()
             ana.postDelayed(this, 50)
         }
     }
@@ -686,7 +698,9 @@ class CeviriServisi : Service() {
         val kucukSerit = toplam in 1 until (yakH.toLong() * 6 / 10)
         // Ama ara sıra (3 sn'de bir) bütün ekranı baştan oku ki yanlış kalan kutular düzelsin.
         val tamGerekli = sonTarama - sonTamTarama > 3000
-        val artimli = icerik && guvenliMod == true && !sabitKaldi && (k == 2 || (kucukSerit && !tamGerekli))
+        val artimli = icerik && guvenliMod == true && !sabitKaldi && !tamIste &&
+            (k == 2 || (kucukSerit && !tamGerekli))
+        tamIste = false
         if (!artimli) sonTamTarama = sonTarama
         if (!artimli) sabitKaldi = false
         val gizlendi = icerik && !artimli
