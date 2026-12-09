@@ -174,6 +174,8 @@ class CeviriServisi : Service() {
     private val kirliSeritler = ArrayList<IntArray>()
     /** Kirli şeritlerin toplam yüksekliği (ana thread de okur; listeye dokunmadan). */
     @Volatile private var kirliSeritToplam = 0
+    /** Ana thread: son tam (bütün ekran) taramanın zamanı. */
+    private var sonTamTarama = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -396,7 +398,8 @@ class CeviriServisi : Service() {
             Tur.KUCUK_DEGISIM -> if (!kendiDegisimimiz) {
                 if (kirli == 0) kirli = 1
                 // Sadece değişen satırları yeniden oku (bütün ekranı değil): çok daha hızlı
-                if (s.degisenUst >= 0) seritEkle(s.degisenUst - 24, s.degisenAlt + 24)
+                // (bol paylı: balonun/paragrafın tamamı okunsun, yarım cümle çevrilmesin)
+                if (s.degisenUst >= 0) seritEkle(s.degisenUst - img.height / 10, s.degisenAlt + img.height / 10)
                 else seritEkle(0, img.height)
                 bayatlariSil(s.bayat, simdi)
             }
@@ -681,18 +684,21 @@ class CeviriServisi : Service() {
         val yakH = yakalamaY.takeIf { it > 0 } ?: Int.MAX_VALUE
         val toplam = kirliSeritToplam
         val kucukSerit = toplam in 1 until (yakH.toLong() * 6 / 10)
-        val artimli = icerik && guvenliMod == true && !sabitKaldi && (k == 2 || kucukSerit)
+        // Ama ara sıra (3 sn'de bir) bütün ekranı baştan oku ki yanlış kalan kutular düzelsin.
+        val tamGerekli = sonTarama - sonTamTarama > 3000
+        val artimli = icerik && guvenliMod == true && !sabitKaldi && (k == 2 || (kucukSerit && !tamGerekli))
+        if (!artimli) sonTamTarama = sonTarama
         if (!artimli) sabitKaldi = false
         val gizlendi = icerik && !artimli
         val gizlemeZamani = SystemClock.uptimeMillis()
         if (gizlendi) kutulariGoster(false)
-        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0, artimli) }, if (gizlendi) 30 else 0)
+        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0, artimli) }, if (gizlendi) 50 else 0)
     }
 
     /** `arka` thread'i. Katman gizlendikten sonra gelen ilk kareyi bekler. */
     private fun kareyiAl(gizlemeZamani: Long, temizKareGerekli: Boolean, deneme: Int, artimli: Boolean = false) {
         val kare = sonKare
-        val kareEski = temizKareGerekli && sonKareZamani <= gizlemeZamani + 30
+        val kareEski = temizKareGerekli && sonKareZamani <= gizlemeZamani + 50
         if (kare == null || kareEski) {
             if (deneme < 20) {
                 arka.postDelayed({ kareyiAl(gizlemeZamani, temizKareGerekli, deneme + 1, artimli) }, 16)

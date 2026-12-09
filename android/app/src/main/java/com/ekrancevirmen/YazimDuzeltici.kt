@@ -56,7 +56,7 @@ class YazimDuzeltici private constructor(
         private val KARISAN: Set<String> = listOf(
             "it", "il", "ij", "lt", "jl", "ir", "fi", "ft",
             "cg", "gq", "oq", "od", "ce", "fp", "uy", "nv", "fr", "mv", "mw", "hk",
-            "uv", "nh", "mn", "rn", "vy", "sz", "bh", "pr", "ao",
+            "uv", "nh", "mn", "rn", "vy", "sz", "bh", "pr", "ao", "jw",
         ).map { if (it[0] <= it[1]) it else "${it[1]}${it[0]}" }.toSet()   // her çift sıralı
 
         /** Bir harfle karışan harfler (kendisi dahil). */

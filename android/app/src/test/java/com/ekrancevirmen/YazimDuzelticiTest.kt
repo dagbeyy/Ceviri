@@ -64,6 +64,11 @@ class YazimDuzelticiTest {
         assertEquals("KID IN FRONT OF YOU", d.duzelt("KIO IN FRONT OF YOU"))
     }
 
+    @Test fun wVeJKarisikligi() {
+        assertEquals("A FEW CONSTELLATIONS", d.duzelt("A FEJ CONSTELLATIONS"))
+        assertEquals("A FEW CONSTELLATIONS", d.duzelt("A FEJ CONSTELLATIONS", supheli = false))
+    }
+
     @Test fun kisaKelimedeGercekHarfDegismez() {
         assertEquals("FUCK", d.duzelt("FUCK"))
         assertEquals("FLUX", d.duzelt("FLUX"))
