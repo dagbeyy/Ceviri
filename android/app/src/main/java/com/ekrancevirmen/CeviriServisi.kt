@@ -670,7 +670,7 @@ class CeviriServisi : Service() {
             val aralik = if (altyaziModu) ALTYAZI_ARALIK_MS else aralikMs
             // Kaydırma bittikten bir süre sonra bütün ekranı bir kez baştan oku: takip yanılıp
             // yanlış yerde bıraktığı kutular düzelir, altlarında kalan yazılar da çevrilir
-            if (dogrulamaGerekli && k == 0 && !mesgul && !altyaziModu && simdi - sonHareket > 700) {
+            if (dogrulamaGerekli && k == 0 && !mesgul && !altyaziModu && simdi - sonHareket > 1000) {
                 dogrulamaGerekli = false
                 tamIste = true
                 kirli = 1
@@ -696,26 +696,29 @@ class CeviriServisi : Service() {
         val yakH = yakalamaY.takeIf { it > 0 } ?: Int.MAX_VALUE
         val toplam = kirliSeritToplam
         val kucukSerit = toplam in 1 until (yakH.toLong() * 6 / 10)
-        // Ama ara sıra (3 sn'de bir) bütün ekranı baştan oku ki yanlış kalan kutular düzelsin.
-        val tamGerekli = sonTarama - sonTamTarama > 3000
-        val artimli = icerik && guvenliMod == true && !sabitKaldi && !tamIste &&
-            (k == 2 || (kucukSerit && !tamGerekli))
+        // Ara sıra (ve kaydırma bitince bir kez) bütün ekran okunur ki yanlış yerde kalan kutular
+        // düzelsin. Kutular GİZLENMEDEN (yanıp sönme olmasın): siyah kutunun dışına taşan ya da
+        // başka yerde görünen yazı, kutunun yanlış yerde olduğunu gösterir.
+        val tumEkran = tamIste || (k == 1 && sonTarama - sonTamTarama > 4000)
+        val artimli = icerik && guvenliMod == true && !sabitKaldi && (k == 2 || kucukSerit || tamIste)
         tamIste = false
-        if (!artimli) sonTamTarama = sonTarama
+        if (tumEkran || !artimli) sonTamTarama = sonTarama
         if (!artimli) sabitKaldi = false
         val gizlendi = icerik && !artimli
         val gizlemeZamani = SystemClock.uptimeMillis()
         if (gizlendi) kutulariGoster(false)
-        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0, artimli) }, if (gizlendi) 50 else 0)
+        arka.postDelayed({ kareyiAl(gizlemeZamani, gizlendi, 0, artimli, artimli && tumEkran) }, if (gizlendi) 50 else 0)
     }
 
     /** `arka` thread'i. Katman gizlendikten sonra gelen ilk kareyi bekler. */
-    private fun kareyiAl(gizlemeZamani: Long, temizKareGerekli: Boolean, deneme: Int, artimli: Boolean = false) {
+    private fun kareyiAl(
+        gizlemeZamani: Long, temizKareGerekli: Boolean, deneme: Int, artimli: Boolean = false, tumEkran: Boolean = false,
+    ) {
         val kare = sonKare
         val kareEski = temizKareGerekli && sonKareZamani <= gizlemeZamani + 50
         if (kare == null || kareEski) {
             if (deneme < 20) {
-                arka.postDelayed({ kareyiAl(gizlemeZamani, temizKareGerekli, deneme + 1, artimli) }, 16)
+                arka.postDelayed({ kareyiAl(gizlemeZamani, temizKareGerekli, deneme + 1, artimli, tumEkran) }, 16)
                 return
             }
             if (kare == null) {
@@ -736,7 +739,7 @@ class CeviriServisi : Service() {
         // Okunacak satırlar: artımlıda sadece kirli şerit, altyazı modunda ekranın altı
         var y0 = 0
         var y1 = bmp.height
-        if (artimli && kirliSeritler.isNotEmpty()) {
+        if (artimli && !tumEkran && kirliSeritler.isNotEmpty()) {
             y0 = (kirliSeritler.minOf { it[0] } - 24).coerceAtLeast(0)
             y1 = (kirliSeritler.maxOf { it[1] } + 24).coerceAtMost(bmp.height)
             // Sınır bir yazı satırının ortasından geçmesin (yarım satır okunup atlanıyordu):
