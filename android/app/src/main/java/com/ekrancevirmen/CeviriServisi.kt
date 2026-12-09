@@ -243,9 +243,14 @@ class CeviriServisi : Service() {
         tanimayici = Diller.tanimayici(kaynak.alfabe)
         satirAyirici = Diller.satirAyirici(kaynak.alfabe)
         altyaziModu = prefs.getString("alan", "tum") == "alt"
-        val dosya = java.io.File(filesDir, "onbellek4_${kaynak.kod}_${hedef.kod}.tsv")
+        val dosya = java.io.File(filesDir, "onbellek5_${kaynak.kod}_${hedef.kod}.tsv")
         onbellekDosyasi = dosya
-        isci.execute { onbellegiYukle(dosya) }
+        isci.execute {
+            // Eski sürüm önbellekleri (hatalı çeviriler içerebilir) silinsin
+            filesDir.listFiles()?.filter { it.name.startsWith("onbellek") && !it.name.startsWith("onbellek5_") }
+                ?.forEach { it.delete() }
+            onbellegiYukle(dosya)
+        }
         duzeltici = null
         deyimler = null
         if (kaynak.kod == "en") isci.execute {
@@ -1170,7 +1175,7 @@ class CeviriServisi : Service() {
      */
     private fun cumleDuzeni(metin: String): String {
         val harfler = metin.filter { it.isLetter() }
-        if (harfler.length < 4 || harfler.any { it.isLowerCase() } || satirAyirici.isEmpty()) return metin
+        if (harfler.length < 4 || !buyukHarfli(harfler) || satirAyirici.isEmpty()) return metin
         val kucuk = metin.lowercase(kaynakDil)
         val sb = StringBuilder(kucuk.length)
         var cumleBasi = true
@@ -1505,9 +1510,19 @@ class CeviriServisi : Service() {
     }
 
     /** Orijinal tamamen BÜYÜK harfse çeviri de öyle; büyük harfle başlıyorsa çeviri de. */
+    /**
+     * Harflerin (neredeyse) hepsi büyük mü? Okuma motoru büyük harfli yazıda bazen tek bir harfi
+     * küçük okuyor ("wE'VE SUBDUED..."): yine de büyük harfli metin say.
+     */
+    private fun buyukHarfli(harfler: String): Boolean {
+        val buyuk = harfler.count { it.isUpperCase() }
+        val kucuk = harfler.count { it.isLowerCase() }
+        return buyuk >= 3 && (kucuk == 0 || (kucuk <= 2 && buyuk * 100 >= (buyuk + kucuk) * 88))
+    }
+
     private fun buyukKucukUyarla(orijinal: String, ceviri: String): String {
         val harfler = orijinal.filter { it.isLetter() }
-        if (harfler.length >= 3 && harfler.all { it.isUpperCase() }) return ceviri.uppercase(hedefDil)
+        if (harfler.length >= 3 && buyukHarfli(harfler)) return ceviri.uppercase(hedefDil)
         val ilk = orijinal.firstOrNull { it.isLetter() }
         val i = ceviri.indexOfFirst { it.isLetter() }
         if (ilk != null && ilk.isUpperCase() && i >= 0 && ceviri[i].isLowerCase()) {
