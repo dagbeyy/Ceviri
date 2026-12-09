@@ -783,7 +783,7 @@ class CeviriServisi : Service() {
             val balonA = balonAlani
             val balonR = Rect(balonA.sol, balonA.ust, balonA.sag, balonA.alt)
             // Önce bütün blokları topla, önbellekte olmayanların hepsini AYNI ANDA çeviriye gönder
-            var yenidenOkumaHakki = 6   // tarama başına (her biri ~0.1 sn)
+            var yenidenOkumaHakki = 3   // tarama başına (her biri ~0.1 sn); sonuçlar hafızada
             class Aday(val alan: Rect, val metin: String, val satir: Int, val satirlar: List<String>, val ham: String)
             val bloklar = ArrayList<Paragraf>()
             for (blok in sonuc.textBlocks) {
@@ -818,11 +818,21 @@ class CeviriServisi : Service() {
                 var kaynakSatirlar: List<Text.Line> = blok.lines
                 var yenidenOkundu = false
                 val ilkGuven = blok.lines.map { it.confidence }.average()
-                if (ilkGuven < 0.8 && yenidenOkumaHakki > 0) {
-                    yenidenOkumaHakki--
-                    val aci = blok.lines.map { it.angle }.average().toFloat()
-                    val yeni = yenidenOku(bmp, alan, aci)
-                    if (yeni != null && yeni.isNotEmpty() && yeni.map { it.confidence }.average() > ilkGuven + 0.05) {
+                if (ilkGuven < 0.75) {
+                    // Aynı blok daha önce yeniden okunduysa sonucu hafızadan al (her taramada
+                    // tekrar okumak hem yavaşlatıyor hem kaydırmayı takıltıyordu)
+                    val anahtar = blok.text
+                    val hafizada = synchronized(yenidenOkunanlar) { yenidenOkunanlar.containsKey(anahtar) }
+                    val yeni: List<Text.Line>? = if (hafizada) {
+                        synchronized(yenidenOkunanlar) { yenidenOkunanlar[anahtar] }
+                    } else if (yenidenOkumaHakki > 0) {
+                        yenidenOkumaHakki--
+                        val aci = blok.lines.map { it.angle }.average().toFloat()
+                        yenidenOku(bmp, alan, aci)
+                            ?.takeIf { it.isNotEmpty() && it.map { l -> l.confidence }.average() > ilkGuven + 0.05 }
+                            .also { sonuc -> synchronized(yenidenOkunanlar) { yenidenOkunanlar[anahtar] = sonuc } }
+                    } else null
+                    if (yeni != null) {
                         kaynakSatirlar = yeni
                         yenidenOkundu = true
                     }
@@ -938,6 +948,11 @@ class CeviriServisi : Service() {
         }
         yayinla(yayin, sayac, mevcut != null, kutular, alanlar, kaynaklar, son = true)
         if (onbellekDegisti && SystemClock.uptimeMillis() - sonKayit > 10_000) onbellegiKaydet()
+    }
+
+    /** Yeniden okunan blokların sonucu (ilk okumanın metni → daha iyi okuma, ya da null = işe yaramadı). */
+    private val yenidenOkunanlar = object : LinkedHashMap<String, List<Text.Line>?>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Text.Line>?>) = size > 200
     }
 
     /**
