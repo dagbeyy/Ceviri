@@ -1,0 +1,127 @@
+/* Kamera ve dokunma/fare hareketleri */
+/* kamera: yakınlaştırma (1x tüm harita, en çok 3x) ve kaydırma */
+const ZMAX=3,ptrs=new Map();let gest=null;
+function zoomAt(f,sx,sy){
+  const wx=(sx-ox)/sc,wy=(sy-oy)/sc;
+  Z=Math.max(1,Math.min(ZMAX,Z*f));sc=sc0*Z;
+  CX=wx-(sx-vcx)/sc;CY=wy-(sy-vcy)/sc;cam();
+}
+function zoomBy(f){camAnim={z:Math.max(1,Math.min(ZMAX,Z*f)),sx:vcx,sy:vcy};}
+C.addEventListener('wheel',e=>{e.preventDefault();camAnim=null;camBusy=performance.now();
+  const r=C.getBoundingClientRect();zoomAt(Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0018),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+C.addEventListener('pointermove',e=>{
+  const w=world(e);S.hw=w;S.hover=[Math.floor(w[0]/T),Math.floor(w[1]/T)];
+  if(!ptrs.has(e.pointerId)||!gest)return;
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  const r=C.getBoundingClientRect();
+  if(gest.pinch&&ptrs.size>=2){
+    const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
+    Z=Math.max(1,Math.min(ZMAX,gest.z0*d/gest.d0));sc=sc0*Z;CX=gest.wx-(mx-vcx)/sc;CY=gest.wy-(my-vcy)/sc;cam();camBusy=performance.now();
+  }else if(!gest.pinch){
+    const dx=e.clientX-gest.x,dy=e.clientY-gest.y;
+    if(!gest.moved&&Math.hypot(dx,dy)>(e.pointerType==='mouse'?6:12))gest.moved=true;
+    if(gest.moved){CX=gest.cx-dx/sc;CY=gest.cy-dy/sc;cam();C.style.cursor='grabbing';}
+  }
+});
+C.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){S.hover=null;S.hw=null;}});
+C.addEventListener('contextmenu',e=>{e.preventDefault();clearSel();});
+C.addEventListener('pointerdown',e=>{
+  if(e.button===2)return;
+  try{C.setPointerCapture(e.pointerId);}catch(_){}
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);camAnim=null;
+  if(ptrs.size===1)gest={x:e.clientX,y:e.clientY,cx:CX,cy:CY,moved:false};
+  else if(ptrs.size===2){const[a,b]=[...ptrs.values()],r=C.getBoundingClientRect(),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
+    gest={pinch:true,moved:true,d0:Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1])),z0:Z,wx:(mx-ox)/sc,wy:(my-oy)/sc};}
+});
+const endPtr=e=>{
+  if(!ptrs.has(e.pointerId))return;
+  ptrs.delete(e.pointerId);C.style.cursor='';
+  const g=gest;
+  if(ptrs.size===0)gest=null;
+  else if(ptrs.size===1){const[p]=[...ptrs.values()];gest={x:p[0],y:p[1],cx:CX,cy:CY,moved:true};}
+  if(e.type==='pointerup'&&g&&!g.moved&&ptrs.size===0)tap(e);
+};
+C.addEventListener('pointerup',endPtr);C.addEventListener('pointercancel',endPtr);
+function tap(e){
+  if(S.over)return;
+  const w=world(e),x=Math.floor(w[0]/T),y=Math.floor(w[1]/T);S.hover=[x,y];S.hw=w;
+  if(S.merging){
+    const o=towerAt(x,y);
+    if(o&&canMerge(S.merging,o)){merge(S.merging,o);return;}
+    if(o&&o!==S.merging){toast(TD[o.k].ev?'Evrimleşmiş taret birleşemez':o.lv<3?'O taret henüz 3. seviye değil':'Sadece yanındaki taretle birleşebilir');return;}
+    S.merging=null;ui(true);if(!o)return;
+  }
+  if(S.aiming){
+    const t=S.aiming,R=st(t).range;let dx=w[0]-t.x,dy=w[1]-t.y;const d=Math.hypot(dx,dy);
+    if(d>R){dx*=R/d;dy*=R/d;}
+    t.aim=[t.x+dx,t.y+dy];S.aiming=null;toast('Hedef bölgesi ayarlandı');ui(true);return;
+  }
+  const tw=towerAt(x,y);
+  if(tw){S.sel=tw;S.build=null;snd('tik',.35);ui(true);return;}
+  if(S.build){
+    const d=TD[S.build];
+    if(!canBuild(x,y)){toast('Buraya kurulamaz');return;}
+    if(S.gold<d.cost){toast('Yeterli altın yok');return;}
+    S.gold-=d.cost;snd('kur',.55,1,x*T);
+    S.towers.push({k:S.build,cx:x,cy:y,x:x*T+T/2,y:y*T+T/2,lv:1,spent:d.cost,cd:0,a:-1.57,spin:0,fl:0,aim:null,hp:100,near:nearOf(x*T+T/2,y*T+T/2)});
+    part({t:'ring',x:x*T+T/2,y:y*T+T/2,r:30,life:.35,c:'#ffffff'});
+    ui(true);
+  }else clearSel();
+}
+$('zin').onclick=()=>zoomBy(1.5);$('zout').onclick=()=>zoomBy(1/1.5);$('zfit').onclick=()=>{camAnim={z:1,sx:vcx,sy:vcy,home:true};};
+chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)pick(b.dataset.k);});
+$('next').onclick=startWave;
+$('fix').onclick=repairAll;
+$('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
+$('pause').onclick=()=>{S.paused=!S.paused;ui();};
+$('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
+addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
+$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(innerHeight>innerWidth*1.2)setTimeout(()=>toast('Telefonu yan çevirirsen harita büyür'),300);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;S.started=true;ui(true);};
+const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
+if(!fsOk)$('fs').hidden=true;
+function fs(){
+  const on=document.fullscreenElement||document.webkitFullscreenElement;
+  try{const r=on?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(r&&r.catch)r.catch(()=>toast('Tam ekran burada açılamadı'));}catch(e){toast('Tam ekran burada açılamadı');}
+}
+$('fs').onclick=fs;
+const fsl=()=>{$('fs').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'Küçült':'Tam ekran';};
+document.addEventListener('fullscreenchange',fsl);document.addEventListener('webkitfullscreenchange',fsl);
+addEventListener('keydown',e=>{
+  const i='1234'.indexOf(e.key);
+  if(i>=0)pick(KEYS[i]);
+  else if(e.key===' '){e.preventDefault();startWave();}
+  else if(e.key==='Escape')clearSel();
+  else if(e.key==='u'||e.key==='U')upgrade();
+  else if(e.key==='r'||e.key==='R')repairSel();
+  else if(e.key==='s'||e.key==='S')sell();
+  else if(e.key==='a'||e.key==='A')aimMode();
+  else if((e.key==='f'||e.key==='F')&&fsOk)fs();
+  else if(e.key==='p'||e.key==='P'){S.paused=!S.paused;ui();}
+  else if(e.key==='b'||e.key==='B')mergeMode();
+  else if(e.key==='m'||e.key==='M')togMus();
+  else if(e.key==='n'||e.key==='N')togSfx();
+  else if(e.key==='+'||e.key==='=')zoomBy(1.5);
+  else if(e.key==='-'||e.key==='_')zoomBy(1/1.5);
+  else if(e.key==='0')camAnim={z:1,sx:vcx,sy:vcy,home:true};
+  else if(e.key.startsWith('Arrow')){e.preventDefault();const k=120/sc;CX+=e.key==='ArrowLeft'?-k:e.key==='ArrowRight'?k:0;CY+=e.key==='ArrowUp'?-k:e.key==='ArrowDown'?k:0;cam();}
+});
+
+function resize(){
+  vw=innerWidth;vh=innerHeight;dpr=Math.min(2,devicePixelRatio||1);
+  C.width=Math.round(vw*dpr);C.height=Math.round(vh*dpr);
+  const bh=$('bar').getBoundingClientRect().height,ah=vh-bh-8;
+  sc0=Math.min(vw/W,ah/H);VT=bh;vcx=vw/2;vcy=(bh+vh)/2;
+  FIT0={L:W/2-vcx/sc0,R:W/2+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};
+  FIT={L:FIT0.L-MX,R:FIT0.R+MX,T:FIT0.T-MY,B:FIT0.B+MY};
+  cam();
+}
+/* kamerayı uygula: görünen alan, tüm haritanın göründüğü 1x çerçevenin dışına çıkmaz */
+function cam(){
+  Z=Math.max(1,Math.min(ZMAX,Z));sc=sc0*Z;
+  const hw=vw/2/sc,hh=(vh-VT)/2/sc,fw=vw/2/sc0,fh=(vh-VT)/2/sc0;
+  CX=Math.max(W/2-fw+hw-MX,Math.min(W/2+fw-hw+MX,CX));CY=Math.max(H/2-fh+hh-MY,Math.min(H/2+fh-hh+MY,CY));
+  ox=vcx-CX*sc;oy=vcy-CY*sc;
+  $('zfit').disabled=Z<1.01&&Math.abs(CX-W/2)<1&&Math.abs(CY-H/2)<1;$('zin').disabled=Z>ZMAX-.01;$('zout').disabled=Z<1.01;
+}
+const ro=new ResizeObserver(resize);ro.observe(document.body);ro.observe($('bar'));
+
