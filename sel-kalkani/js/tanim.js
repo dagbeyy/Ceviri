@@ -84,7 +84,7 @@ function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clear
 function part(o){S.parts.push(Object.assign({vx:0,vy:0,life:.6,r:3,c:'#fff',t:'dot'},o,{max:o.life||.6}));}
 function txt(x,y,s,c){part({t:'text',x,y,vy:-30,life:.9,s,c});}
 const towerAt=(x,y)=>S.towers.find(t=>t.cx===x&&t.cy===y);
-const canBuild=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&!BLOCK.has(x+','+y)&&!towerAt(x,y);
+const canBuild=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&!BLOCK.has(x+','+y)&&!FOREST.has(x+','+y)&&!towerAt(x,y);
 function circ(g,x,y,r){g.beginPath();g.arc(x,y,r,0,6.2832);g.fill();}
 
 function spawn(k,n,d,mul){

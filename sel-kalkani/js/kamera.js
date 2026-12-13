@@ -1,6 +1,8 @@
 /* Kamera ve dokunma/fare hareketleri */
-/* kamera: yakınlaştırma (1x tüm harita, en çok 3x) ve kaydırma */
-const ZMAX=3,ptrs=new Map();let gest=null;
+/* kamera: yakınlaştırma (1x tüm harita, en çok 4.8x) ve kaydırma.
+   Büyük dünyada oyun, birimlerin rahat görüneceği bir yakınlıkta başlar. */
+const startZ=()=>Math.max(1,Math.min(ZMAX,(vw>900?.95:.62)/sc0));
+const ZMAX=4.8,ptrs=new Map();let gest=null;
 function zoomAt(f,sx,sy){
   const wx=(sx-ox)/sc,wy=(sy-oy)/sc;
   Z=Math.max(1,Math.min(ZMAX,Z*f));sc=sc0*Z;
@@ -105,7 +107,7 @@ $('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
 $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
-$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;S.started=true;ui(true);};
+$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=W/2;CY=H/2;cam();S.started=true;ui(true);};
 const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
 if(!fsOk)$('fs').hidden=true;
 function fs(){

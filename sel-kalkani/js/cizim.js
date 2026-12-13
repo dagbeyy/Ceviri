@@ -29,18 +29,21 @@ function drawTree(g,x,y,n){if(spr(g,TREES[(n*97|0)%4],x,y,72+(n*53%1)*30))return
 /* değişmeyen katmanlar (çimen, süsler, yol) bir kez çizilip saklanır, her karede yeniden çizilmez */
 /* değişmeyen katmanlar (çimen, süsler, yol) karolara bölünüp önbelleğe alınır.
    Eksik karolar her karede küçük bir zaman bütçesiyle hazırlanır, böylece kaydırırken takılma olmaz. */
-const CPX=512,CLV=[1,1.5,2.25,3.4],CH=new Map();let chKey='',chFrame=0;
+const CPX=256,CLV=[1,1.5,2.25,3.4],CH=new Map();let chKey='',chFrame=0;
 function paintBG1(g,L,Tp,R,B){
   const x0=Math.floor(L/T)-1,x1=Math.ceil(R/T)+1,y0=Math.floor(Tp/T)-1,y1=Math.ceil(B/T)+1;
   g.fillStyle=pat(g,'cimen',.5)||'#58a646';g.fillRect(x0*T,y0*T,(x1-x0)*T,(y1-y0)*T);
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const n=hash(x,y,11);if(n<.5){g.fillStyle=n<.25?'rgba(30,50,10,.07)':'rgba(255,240,150,.05)';g.beginPath();g.ellipse(x*T+30,y*T+30,50+n*60,35+n*40,n*6,0,6.28);g.fill();}}
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
     const out=x<0||x>=COLS||y<0||y>=ROWS;
-    if(x<0||(x>=15&&x<COLS))continue;
+    if(x<0||(x>=VC&&x<COLS))continue;
     if(!out&&BLOCK.has(x+','+y))continue;
     const n=hash(x,y),cx=x*T+10+hash(x,y,2)*40,cy=y*T+10+hash(x,y,3)*40;
     if(x>=COLS){if(n<.45)drawHouse(g,x*T+30,y*T+34,['#d94b3d','#e0773a','#c83c52'][hash(x,y,4)*3|0]);else if(n<.75)drawTree(g,cx,cy,hash(x,y,6));continue;}
     if(out){if(n<.3)drawTree(g,cx,cy,hash(x,y,6));else if(n<.42)spr(g,ROCKS[hash(x,y,5)*4|0],cx,cy,26+n*30);continue;}
+    if(FOREST.has(x+','+y)){/* ormanlık kare: 2-3 ağaç, bazen bir kaya */
+      const k=2+(hash(x,y,12)>.55);for(let i=0;i<k;i++)drawTree(g,x*T+8+hash(x,y,20+i)*44,y*T+6+hash(x,y,30+i)*48,hash(x,y,40+i));
+      if(n<.15)spr(g,ROCKS[hash(x,y,5)*4|0],cx,cy,18+n*60);continue;}
     if(n<.09)spr(g,ROCKS[hash(x,y,5)*4|0],cx,cy,14+n*90);
   }
   if(x0<0){g.fillStyle=pat(g,'kaya_zemin',.4)||'#3a2b27';g.fillRect(x0*T,y0*T,-x0*T,(y1-y0)*T);
@@ -123,7 +126,7 @@ function drawMap(g,tm){
   g.globalCompositeOperation='lighter';band(WET,b=>'rgba(255,'+(40+b*12)+',10,'+(b*.025)+')');g.globalCompositeOperation='source-over';
   // köy
   const lvl=(20-Math.max(0,S.lives))/20;
-  g.fillStyle='rgba(255,245,190,.07)';g.fillRect(15*T,0,T,H);
+  g.fillStyle='rgba(255,245,190,.07)';g.fillRect(VC*T,0,T,H);
   if(lvl>0){/* köye taşan lav gölü */
     const R=T*(.6+lvl*2.6),gr=g.createRadialGradient(15.2*T,EY,4,15.2*T,EY,R);
     gr.addColorStop(0,'rgba(255,190,70,.95)');gr.addColorStop(.35,'rgba(240,90,20,.85)');gr.addColorStop(.8,'rgba(120,30,10,.6)');gr.addColorStop(1,'rgba(40,15,8,0)');

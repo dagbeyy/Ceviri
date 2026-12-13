@@ -58,12 +58,12 @@ function drawMaps(){
   [...box.children].forEach((b,i)=>{
     const g=b.querySelector('canvas').getContext('2d'),k=192/W,P=spline(MAPS[i].cp),cp=MAPS[i].cp;
     g.fillStyle='#58a646';g.fillRect(0,0,192,120);
-    g.fillStyle='#6db35a';g.fillRect(15*T*k,0,T*k,120);
+    g.fillStyle='#6db35a';g.fillRect(VC*T*k,0,T*k,120);
     g.lineJoin=g.lineCap='round';
     g.strokeStyle='#7a5a3a';g.lineWidth=T*.98*k;g.beginPath();P.forEach((p,j)=>j?g.lineTo(p[0]*k,p[1]*k):g.moveTo(p[0]*k,p[1]*k));g.stroke();
     g.strokeStyle='#ff6a1f';g.lineWidth=T*.35*k;g.stroke();
     g.fillStyle='#c2361b';g.beginPath();g.ellipse(0,cp[0][1]*T*k,T*k,T*1.4*k,0,0,6.28);g.fill();
-    g.fillStyle='#d94b3d';for(const y of[.9,2.5,4.2,6,7.8,9.2])if(Math.abs(y-cp[cp.length-1][1])>1.1)g.fillRect(15.3*T*k,(y-.3)*T*k,5,5);
+    g.fillStyle='#d94b3d';for(const y of HROWS)if(Math.abs(y-cp[cp.length-1][1])>1.1)g.fillRect((VC+.3)*T*k,(y-.3)*T*k,4,4);
   });
 }
 $('maps').addEventListener('click',e=>{const b=e.target.closest('.map');if(!b)return;pickMap=+b.dataset.i;try{localStorage.setItem('magmaHarita',pickMap)}catch(e){}

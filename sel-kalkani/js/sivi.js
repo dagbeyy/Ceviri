@@ -23,8 +23,10 @@ function field(){
   for(let i=4;i<NS-4;i++){const m=Math.min(Math.max(WT[i-2],WT[i-4]),Math.max(WT[i+2],WT[i+4]));if(m>WW[i])WW[i]=m*.96;}
 }
 /* magma: küçük parçacıklar piksel ızgarasında birleşir */
+let WB=null;/* önceki karede dolu bölge [x0,y0,x1,y1] */
 function drawWater(g,tm){
-  DN.fill(0);DT.fill(0);DH.fill(0);DK.fill(0);
+  if(WB)for(let y=WB[1];y<=WB[3];y++){const a=y*GW+WB[0],b=y*GW+WB[2]+1;DN.fill(0,a,b);DT.fill(0,a,b);DH.fill(0,a,b);DK.fill(0,a,b);MU.fill(0,a,b);}
+  let x0=GW,y0=GH,x1=-1,y1=-1;
   for(const e of S.enemies){
     const[wm,hl]=EV[e.k],r=Math.max(0,e.hp/e.max),hw=wm*(.55+.45*Math.sqrt(r)),ps=e.ps;
     const tk=e.frzT>0?.13:e.slowT>0?.62:1,n=Math.ceil(ps.length/5*(.35+.65*r));
@@ -36,14 +38,17 @@ function drawWater(g,tm){
       const px=p[0]+(q[0]-p[0])*fr,py=p[1]+(q[1]-p[1])*fr,nx=p[2]+(q[2]-p[2])*fr,ny=p[3]+(q[3]-p[3])*fr;
       const gx=Math.round((px+nx*v)/G),gy=Math.round((py+ny*v)/G);
       const cr=ps[o+4],h=(1-.3*Math.abs(v0))*(.92+Math.sin(tm*3+ps[o+2])*.08);
+      if(gx-3<x0)x0=gx-3;if(gx+3>x1)x1=gx+3;if(gy-3<y0)y0=gy-3;if(gy+3>y1)y1=gy+3;
       for(let k=0;k<KER.length;k+=3){
         const xx=gx+KER[k],yy=gy+KER[k+1];if(xx<0||yy<0||xx>=GW||yy>=GH)continue;
         const c=yy*GW+xx,w=KER[k+2];DN[c]+=w;DT[c]+=w*cr;DH[c]+=w*h;DK[c]+=w*tk;
       }
     }
   }
-  MU.fill(0);
-  for(let c=0;c<DN.length;c++){
+  x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(GW-1,x1);y1=Math.min(GH-1,y1);
+  const cur=x1>=x0&&y1>=y0?[x0,y0,x1,y1]:null;
+  if(!cur&&!WB)return bars(g);
+  if(cur)for(let y=y0;y<=y1;y++)for(let c=y*GW+x0,ce=y*GW+x1;c<=ce;c++){
     const D=DN[c];if(D<.4)continue;
     const al=D>.8?255:((D-.4)/.4*255)|0;
     const cr=DT[c]/D,heat=DH[c]/D*Math.min(1,.42+D*.16);
@@ -54,10 +59,17 @@ function drawWater(g,tm){
     t*=DK[c]/D;
     MU[c]=(LUT[Math.max(0,Math.min(255,t*255|0))]|(al<<24))>>>0;
   }
-  M.putImageData(MI,0,0);
-  GG.clearRect(0,0,GC.width,GC.height);GG.drawImage(MC,0,0,GC.width,GC.height);
-  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.45;g.drawImage(GC,-12,-12,W+24,H+24);g.restore();
-  g.drawImage(MC,0,0,W,H);
+  const u=cur&&WB?[Math.min(cur[0],WB[0]),Math.min(cur[1],WB[1]),Math.max(cur[2],WB[2]),Math.max(cur[3],WB[3])]:cur||WB;
+  M.putImageData(MI,0,0,u[0],u[1],u[2]-u[0]+1,u[3]-u[1]+1);
+  WB=cur;
+  if(cur){
+    GG.clearRect(0,0,GC.width,GC.height);GG.drawImage(MC,0,0,GC.width,GC.height);
+    g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.45;g.drawImage(GC,-12,-12,W+24,H+24);g.restore();
+    const w=x1-x0+1,h=y1-y0+1;g.drawImage(MC,x0,y0,w,h,x0*G,y0*G,w*G,h*G);
+  }
+  bars(g);
+}
+function bars(g){
   for(const e of S.enemies){
     if(e.hp>=e.max||e.k==='damla'||e.k==='akinti')continue;
     const bw=EV[e.k][0]*1.6;
@@ -113,7 +125,7 @@ function draw(){
       g.fillStyle='#fff';g.font='800 11px Nunito, sans-serif';g.textAlign='left';
       const w=TD[r].ad.split(' ');g.fillText(w[0],o.x-12,ly-3);if(w[1])g.fillText(w[1],o.x-12,ly+10);}
   }
-  if(S.build){g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;for(let y=0;y<ROWS;y++)for(let x=0;x<15;x++)if(canBuild(x,y))g.strokeRect(x*T+2,y*T+2,T-4,T-4);}
+  if(S.build){g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;for(let y=0;y<ROWS;y++)for(let x=0;x<VC;x++)if(canBuild(x,y))g.strokeRect(x*T+2,y*T+2,T-4,T-4);}
   if(S.build&&S.hover){
     const[hx,hy]=S.hover,ok=canBuild(hx,hy)&&S.gold>=TD[S.build].cost,cx=hx*T+T/2,cy=hy*T+T/2;
     if(hx>=0&&hy>=0&&hx<COLS&&hy<ROWS){

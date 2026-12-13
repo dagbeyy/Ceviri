@@ -11,17 +11,17 @@ function animalGrid(){
 }
 function pathNear(x,y){const gx=Math.round((x-AX0)/AG),gy=Math.round((y-AY0)/AG);if(gx<0||gy<0||gx>=AGW||gy>=AGH)return[1e4,0];const c=gy*AGW+gx;return[AD[c],AI[c]];}
 function landOk(x,y){
-  if(x<20||x>14.7*T||y<FIT0.T-T*1.5||y>FIT0.B+T*1.5)return false;
+  if(x<20||x>(VC-.3)*T||y<FIT0.T-T*1.5||y>FIT0.B+T*1.5)return false;
   if(Math.abs(x)<T*1.6&&Math.abs(y-LY)<T*2)return false;
   if(pathNear(x,y)[0]<48)return false;
   for(const t of S.towers)if(Math.hypot(t.x-x,t.y-y)<34)return false;
   return true;
 }
-function randLand(near,r){for(let k=0;k<40;k++){const x=near?near.x+(Math.random()-.5)*r*2:20+Math.random()*(14.5*T),y=near?near.y+(Math.random()-.5)*r*2:FIT0.T+Math.random()*(FIT0.B-FIT0.T);if(landOk(x,y))return{x,y};}return null;}
+function randLand(near,r){for(let k=0;k<40;k++){const x=near?near.x+(Math.random()-.5)*r*2:20+Math.random()*((VC-.5)*T),y=near?near.y+(Math.random()-.5)*r*2:FIT0.T+Math.random()*(FIT0.B-FIT0.T);if(landOk(x,y))return{x,y};}return null;}
 function makeAnimals(){
   const L=[];const add=(k,o)=>L.push(Object.assign({k,a:Math.random()*6.28,f:Math.random()*8,state:'idle',wait:Math.random()*3,tx:0,ty:0,spd:0,flee:0},o));
-  const den=randLand();if(den)for(let i=0;i<3;i++){const q=randLand(den,50)||den;add('kurt',{x:q.x,y:q.y,pack:i?L[L.length-i]:null,leader:!i});}
-  for(let i=0;i<2;i++){const q=randLand();if(q)add('ayi',{x:q.x,y:q.y,wait:2+Math.random()*4});}
+  for(let pk=0;pk<2;pk++){const den=randLand();if(den)for(let i=0;i<3;i++){const q=randLand(den,50)||den;add('kurt',{x:q.x,y:q.y,pack:i?L[L.length-i]:null,leader:!i});}}
+  for(let i=0;i<4;i++){const q=randLand();if(q)add('ayi',{x:q.x,y:q.y,wait:2+Math.random()*4});}
   add('kartal',{x:W*.5,y:H*.4,cx:W*(.3+Math.random()*.4),cy:H*(.3+Math.random()*.4),rad:140+Math.random()*80,dir:1,alt:1,ang:Math.random()*6.28});
   add('kartal',{x:W*.5,y:H*.6,cx:W*(.3+Math.random()*.4),cy:H*(.3+Math.random()*.4),rad:110+Math.random()*60,dir:-1,alt:.8,ang:Math.random()*6.28});
   S.animals=L;S.crowT=4+Math.random()*6;
