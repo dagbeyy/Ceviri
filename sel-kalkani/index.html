@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Magma Kalkanı</title>
-<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Parlayan lav, birleşip ayrılan küçük piksellerden oluşan bir sıvı gibi kanal boyunca akar, köşelerde sıçrar ve geçtiği kenarları kademeli olarak kurutup kömürleştirerek yakar. Oyuncu üstteki küçük kutulardan buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurup yükseltir ve her taretin vuracağı bölgeyi haritada kendisi seçer.">
+<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Kara kabuk plakaları ve parlayan çatlaklarıyla gerçekçi bir lav, yılan gibi kıvrılan çakıllı bir yoldan köye akar, virajlarda sıçrar ve geçtiği kenarları kademeli olarak yakar. Oyuncu üstteki küçük kutulardan buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurup yükseltir ve her taretin vuracağı bölgeyi haritada kendisi seçer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -93,34 +93,52 @@ const COLS=16,ROWS=10,T=60,W=COLS*T,H=ROWS*T,MAXW=20,AIMR=T*1.15;
 let vw=0,vh=0,dpr=1,sc=1,ox=0,oy=0;
 
 /* ---------- harita ---------- */
-const WPT=[[-1,2],[3,2],[3,7],[7,7],[7,2],[11,2],[11,7],[13,7],[13,4],[15,4]];
-const WP=WPT.map(([x,y])=>[x*T+T/2,y*T+T/2]);
-const SEG=[];let LEN=0;
-for(let i=1;i<WP.length;i++){const l=Math.hypot(WP[i][0]-WP[i-1][0],WP[i][1]-WP[i-1][1]);SEG.push(l);LEN+=l;}
+/* yılan gibi kıvrılan yol: kontrol noktalarından geçen yumuşak eğri (Catmull-Rom) */
+const CP=[[-.7,2.5],[1,2.5],[2.6,3.9],[2.6,6.4],[4.1,8],[5.9,7.6],[6.6,5.2],[6.1,2.6],[7.6,1.1],[9.5,1.4],[10.2,3.8],[9.7,6.4],[11,8.2],[12.9,7.9],[13.6,5.6],[15.3,4.5]].map(([x,y])=>[x*T,y*T]);
+const WP=[];
+for(let i=0;i<CP.length-1;i++){
+  const p0=CP[Math.max(0,i-1)],p1=CP[i],p2=CP[i+1],p3=CP[Math.min(CP.length-1,i+2)];
+  for(let k=0;k<24;k++){const t=k/24,t2=t*t,t3=t2*t,f=j=>.5*(2*p1[j]+(-p0[j]+p2[j])*t+(2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2+(-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3);WP.push([f(0),f(1)]);}
+}
+WP.push(CP[CP.length-1]);
+const SEG=[],CUM=[0];let LEN=0;
+for(let i=1;i<WP.length;i++){const l=Math.hypot(WP[i][0]-WP[i-1][0],WP[i][1]-WP[i-1][1])||.001;SEG.push(l);LEN+=l;CUM.push(LEN);}
 function posAt(d){
   d=Math.max(0,Math.min(LEN,d));
-  for(let i=0;i<SEG.length;i++){if(d<=SEG[i]){const a=WP[i],b=WP[i+1],f=d/SEG[i];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];}d-=SEG[i];}
-  return WP[WP.length-1].slice();
+  let lo=0,hi=SEG.length-1;
+  while(lo<hi){const m=(lo+hi)>>1;if(CUM[m+1]<d)lo=m+1;else hi=m;}
+  const a=WP[lo],b=WP[lo+1],f=(d-CUM[lo])/SEG[lo];
+  return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
 }
 const WS=4,NS=Math.ceil(LEN/WS)+1,PP=[];
 for(let i=0;i<NS;i++){const d=i*WS,p=posAt(d),a=posAt(d-14),b=posAt(d+14),tx=b[0]-a[0],ty=b[1]-a[1],l=Math.hypot(tx,ty)||1;PP.push([p[0],p[1],-ty/l,tx/l]);}
 const WW=new Float32Array(NS),WT=new Float32Array(NS),WF=new Uint8Array(NS),WC=new Uint8Array(NS);
 const ER=new Float32Array(NS),WET=new Float32Array(NS),CF=new Float32Array(NS),CK=new Int8Array(NS).fill(-1);
-/* köşeler: suyun düz gidip duvara çarptığı yerler */
+/* virajlar: magmanın dış kenara çarptığı yerler (eğriliğin en yüksek olduğu noktalar) */
 const CORN=[];
-{let d=0;for(let k=1;k<WP.length-1;k++){d+=SEG[k-1];
-  const a=WP[k-1],b=WP[k],c=WP[k+1],li=Math.hypot(b[0]-a[0],b[1]-a[1]),lo=Math.hypot(c[0]-b[0],c[1]-b[1]);
-  const inn=[(b[0]-a[0])/li,(b[1]-a[1])/li],out=[(c[0]-b[0])/lo,(c[1]-b[1])/lo];
-  let o=[inn[0]-out[0],inn[1]-out[1]];const ol=Math.hypot(o[0],o[1]);o=[o[0]/ol,o[1]/ol];
-  CORN.push({d,x:b[0],y:b[1],inn,out,o,i:Math.round(d/WS)});}}
+{const tan=d=>{const a=posAt(d-3),b=posAt(d+3),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l];};
+ const turn=d=>{const u=tan(d-40),v=tan(d+40);return Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])));};
+ const K=[];for(let i=0;i<NS;i++)K.push(i*WS<60||i*WS>LEN-40?0:turn(i*WS));
+ for(let i=1;i<NS-1;i++){
+   if(K[i]<.9||K[i]<K[i-1]||K[i]<K[i+1])continue;
+   const d=i*WS;if(CORN.length&&d-CORN[CORN.length-1].d<80)continue;
+   const inn=tan(d-40),out=tan(d+40),p=posAt(d);let o=[inn[0]-out[0],inn[1]-out[1]];const ol=Math.hypot(o[0],o[1])||1;o=[o[0]/ol,o[1]/ol];
+   CORN.push({d,x:p[0],y:p[1],inn,out,o,i});
+ }}
 for(let i=0;i<NS;i++){let best=1e9,bk=-1;CORN.forEach((c,k)=>{const q=Math.abs(i*WS-c.d);if(q<best){best=q;bk=k;}});
-  CF[i]=1+5*Math.max(0,1-best/44);if(best<44)CK[i]=bk;}
+  CF[i]=1+5*Math.max(0,1-best/50);if(best<50)CK[i]=bk;}
 
+/* yola değen kareler kurulamaz */
 const BLOCK=new Set();
-for(let i=1;i<WPT.length;i++){
-  let[x,y]=WPT[i-1];const[bx,by]=WPT[i];
-  while(true){BLOCK.add(x+','+y);if(x===bx&&y===by)break;x+=Math.sign(bx-x);y+=Math.sign(by-y);}
+for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+  const cx=x*T+T/2,cy=y*T+T/2;let m=1e9;
+  for(let i=0;i<NS;i+=2){const q=Math.hypot(PP[i][0]-cx,PP[i][1]-cy);if(q<m)m=q;}
+  if(m<50)BLOCK.add(x+','+y);
 }
+/* yol kenarındaki çakıl taşları */
+const PEB=[];
+for(let i=2;i<NS;i+=3){for(const sd of[-1,1]){const h=Math.sin(i*12.9898+sd*78.233)*43758.5453,r=h-Math.floor(h);if(r<.45)continue;
+  const p=PP[i],off=T*.47+r*5;PEB.push([p[0]+p[2]*off*sd,p[1]+p[3]*off*sd,1.6+r*2.6,r<.7?'#6b5a4a':'#8d7b66']);}}
 for(let r=0;r<ROWS;r++)BLOCK.add('15,'+r);
 BLOCK.add('0,1');BLOCK.add('0,3');
 const hash=(x,y,s)=>((Math.imul(x+999,73856093)^Math.imul(y+999,19349663)^Math.imul(s||1,83492791))>>>0)%1000/1000;
@@ -418,7 +436,11 @@ function drawMap(g,tm){
   const line=(w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.lineCap='round';g.beginPath();WP.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();};
   g.drawImage(EC,0,0,W,H);
   line(T*.98,'#7a5a3a');line(T*.82,'#9b744b');line(T*.5,'#8a6a45');
-  g.setLineDash([6,14]);line(3,'#b99a72');g.setLineDash([]);
+  for(const q of PEB){g.fillStyle=q[3];circ(g,q[0],q[1],q[2]);}
+  g.fillStyle='#3a2b27';g.beginPath();g.ellipse(0,2.5*T,T*1.2,T*1.65,0,0,6.28);g.fill();
+  g.fillStyle='#c2361b';g.beginPath();g.ellipse(0,2.5*T,T*1.0,T*1.45,0,0,6.28);g.fill();
+  g.fillStyle='#ff7a1f';g.beginPath();g.ellipse(0,2.5*T,T*.75,T*1.15,0,0,6.28);g.fill();
+  g.fillStyle='#ffd34d';for(let k=0;k<6;k++){const a=k*1.1+tm*.6;circ(g,Math.abs(Math.cos(a))*T*.5,2.5*T+Math.sin(a*1.3)*T*.8,3+Math.sin(tm*3+k)*2);}
   // kömürleşme ve sıcak iz
   g.lineCap='round';g.lineWidth=T*.84;
   const band=(arr,col)=>{for(let b=1;b<=5;b++){g.strokeStyle=col(b);g.beginPath();let any=false;
@@ -431,7 +453,6 @@ function drawMap(g,tm){
   g.fillStyle='#6db35a';g.fillRect(15*T,0,T,H);
   if(lvl>0){g.fillStyle='rgba(230,80,20,'+(.25+lvl*.5)+')';g.fillRect(14.6*T,4*T-lvl*T*3.2,T*1.4+(x1>COLS?T*lvl*2:0),T+lvl*T*6.4);}
   for(const[hx,hy,c]of[[15.5,.9,'#d94b3d'],[15.5,2.5,'#e0773a'],[15.5,6,'#c83c52'],[15.5,7.8,'#d94b3d'],[15.5,9.2,'#e0773a']])drawHouse(g,hx*T,hy*T,c);
-  g.fillStyle='#d8c08a';for(let i=0;i<3;i++){g.beginPath();g.ellipse(14.75*T,3.55*T+i*T*.45,9,13,0,0,6.28);g.fill();}
 }
 function drawTower(g,x,y,k,lv,a,spin,fl){
   g.fillStyle='#00000033';g.beginPath();g.ellipse(x,y+18,22,8,0,0,6.28);g.fill();
