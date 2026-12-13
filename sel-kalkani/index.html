@@ -86,7 +86,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <button class="b" id="fs">Tam ekran</button>
   </div>
 </div>
-<div class="zoom" id="zoom"><button class="b" id="zin" title="Yakınlaştır (+)" aria-label="Yakınlaştır">+</button><button class="b" id="zout" title="Uzaklaştır (-)" aria-label="Uzaklaştır">&minus;</button><button class="b" id="zfit" title="Bütün harita (0)" aria-label="Bütün haritayı göster">&#x2922;</button></div>
+<div class="zoom" id="zoom"><button class="b" id="zin" title="Yakınlaştır (+)" aria-label="Yakınlaştır">+</button><button class="b" id="zout" title="Uzaklaştır (-)" aria-label="Uzaklaştır">&minus;</button><button class="b" id="zfit" title="Haritayı ortala (0)" aria-label="Haritayı ortala">&#x2922;</button></div>
 <div class="panel" id="info" hidden></div>
 <div id="toast"></div>
 <div class="ov" id="ov">
@@ -100,7 +100,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <li>Yanan çimenler ve sıçrayan lav yakındaki taretlere zarar verir. Hasarlı taret yavaşlar, tamamen yanınca durur: altınla <b>onar</b>.</li>
       <li>Lav köye ulaşırsa <b>evler alev alır</b> ve yanıp kömürleşir.</li>
       <li>Yan yana iki <b>3. seviye</b> taret <b>birleşip evrimleşir</b>: 10 farklı güçlü taret formu var.</li>
-      <li>Fare tekerleği, iki parmak ya da sağdaki <b>+ / −</b> ile yakınlaştır; sürükleyerek haritada gez.</li>
+      <li>Haritayı <b>sürükleyerek</b> kaydır, fare tekerleği, iki parmak ya da sağdaki <b>+ / −</b> ile yakınlaştır. Çevrede kurtlar, ayılar ve kuşlar dolaşıyor.</li>
     </ul>
     <div class="maps" id="maps"></div>
     <button class="b go" id="ovB">Oyuna başla</button>
@@ -111,7 +111,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const C=$('c'),X=C.getContext('2d');
 const COLS=16,ROWS=10,T=60,W=COLS*T,H=ROWS*T,MAXW=20,AIMR=T*1.15;
-let vw=0,vh=0,dpr=1,sc=1,ox=0,oy=0,sc0=1,Z=1,CX=W/2,CY=H/2,VT=0,vcx=0,vcy=0,camAnim=null,camBusy=0,FIT={L:0,T:0,R:W,B:H};
+let vw=0,vh=0,dpr=1,sc=1,ox=0,oy=0,sc0=1,Z=1,CX=W/2,CY=H/2,VT=0,vcx=0,vcy=0,camAnim=null,camBusy=0,FIT={L:0,T:0,R:W,B:H},FIT0=FIT;
+const MX=T*4,MY=T*3;
 
 /* ---------- harita ---------- */
 const MAPS=[
@@ -257,6 +258,7 @@ function reset(){
      over:false,started:false,sel:null,build:null,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
   ER.fill(0);WET.fill(0);WW.fill(0);E.clearRect(0,0,W,H);
   S.houses=HOUSES.map(([x,y,c])=>({x:x*T,y:y*T,c,fire:0,burnt:0,lit:0}));
+  animalGrid();makeAnimals();
   ui(true);
 }
 
@@ -358,6 +360,82 @@ function burnHouses(dt){
     if(Math.random()<dt*f*4)part({x:h.x+(Math.random()-.5)*30,y:h.y-10,vx:(Math.random()-.5)*60,vy:-60-Math.random()*60,c:'#ffd34d',r:1.4,life:.8});
     if(f>.6)for(const o of S.houses)if(o!==h&&o.burnt<1&&o.fire<.3&&Math.abs(o.y-h.y)<T*1.9&&Math.random()<dt*.05)o.fire=Math.max(o.fire,.35);
   }
+}
+/* hayvanlar: 3D modellerden render edilmiş 8 karelik yürüme/uçma görselleri */
+const AN={kurt:{len:38,sp:30,run:95,img:'kurt'},ayi:{len:46,sp:20,run:70,img:'ayi'},kartal:{len:60,img:'kartal'},karga:{len:34,img:'karga'}};
+/* yola uzaklık ızgarası: her 10 pikselde en yakın yol noktası */
+const AG=10,AX0=-6*T,AY0=-5*T,AGW=Math.ceil((W+12*T)/AG),AGH=Math.ceil((H+10*T)/AG);let AD=null,AI=null;
+function animalGrid(){
+  AD=new Float32Array(AGW*AGH).fill(1e4);AI=new Int16Array(AGW*AGH);
+  for(let i=0;i<NS;i+=2){const[x,y]=PP[i],gx=Math.round((x-AX0)/AG),gy=Math.round((y-AY0)/AG),r=13;
+    for(let yy=gy-r;yy<=gy+r;yy++)for(let xx=gx-r;xx<=gx+r;xx++){if(xx<0||yy<0||xx>=AGW||yy>=AGH)continue;
+      const d=Math.hypot(AX0+xx*AG-x,AY0+yy*AG-y),c=yy*AGW+xx;if(d<AD[c]){AD[c]=d;AI[c]=i;}}}
+}
+function pathNear(x,y){const gx=Math.round((x-AX0)/AG),gy=Math.round((y-AY0)/AG);if(gx<0||gy<0||gx>=AGW||gy>=AGH)return[1e4,0];const c=gy*AGW+gx;return[AD[c],AI[c]];}
+function landOk(x,y){
+  if(x<20||x>14.7*T||y<FIT0.T-T*1.5||y>FIT0.B+T*1.5)return false;
+  if(Math.abs(x)<T*1.6&&Math.abs(y-LY)<T*2)return false;
+  if(pathNear(x,y)[0]<48)return false;
+  for(const t of S.towers)if(Math.hypot(t.x-x,t.y-y)<34)return false;
+  return true;
+}
+function randLand(near,r){for(let k=0;k<40;k++){const x=near?near.x+(Math.random()-.5)*r*2:20+Math.random()*(14.5*T),y=near?near.y+(Math.random()-.5)*r*2:FIT0.T+Math.random()*(FIT0.B-FIT0.T);if(landOk(x,y))return{x,y};}return null;}
+function makeAnimals(){
+  const L=[];const add=(k,o)=>L.push(Object.assign({k,a:Math.random()*6.28,f:Math.random()*8,state:'idle',wait:Math.random()*3,tx:0,ty:0,spd:0,flee:0},o));
+  const den=randLand();if(den)for(let i=0;i<3;i++){const q=randLand(den,50)||den;add('kurt',{x:q.x,y:q.y,pack:i?L[L.length-i]:null,leader:!i});}
+  for(let i=0;i<2;i++){const q=randLand();if(q)add('ayi',{x:q.x,y:q.y,wait:2+Math.random()*4});}
+  add('kartal',{x:W*.5,y:H*.4,cx:W*(.3+Math.random()*.4),cy:H*(.3+Math.random()*.4),rad:140+Math.random()*80,dir:1,alt:1,ang:Math.random()*6.28});
+  add('kartal',{x:W*.5,y:H*.6,cx:W*(.3+Math.random()*.4),cy:H*(.3+Math.random()*.4),rad:110+Math.random()*60,dir:-1,alt:.8,ang:Math.random()*6.28});
+  S.animals=L;S.crowT=4+Math.random()*6;
+}
+/* lav yakındaysa: yola dik yönde kaç */
+function lavaThreat(x,y){const[d,i]=pathNear(x,y);if(d>130)return null;
+  for(let j=Math.max(0,i-30);j<=Math.min(NS-1,i+30);j++)if(WW[j]>2){const p=PP[i],s=(x-p[0])*p[2]+(y-p[1])*p[3]>=0?1:-1;return{nx:p[2]*s,ny:p[3]*s,d};}
+  return null;}
+function stepAnimals(dt){
+  for(const a of S.animals){
+    const d=AN[a.k];
+    if(a.k==='kartal'){a.ang+=dt*a.dir*(48/a.rad);a.cx+=Math.sin(S.t*.05+a.rad)*dt*6;a.cy+=Math.cos(S.t*.04+a.rad)*dt*5;
+      const nx=a.cx+Math.cos(a.ang)*a.rad,ny=a.cy+Math.sin(a.ang)*a.rad*.75;a.a=Math.atan2(ny-a.y,nx-a.x);a.x=nx;a.y=ny;
+      a.f+=dt*(Math.sin(S.t*.7+a.rad)>.55?9:0);if(Math.random()<dt*.012)snd('kartal',.22,1,a.x);continue;}
+    if(a.k==='karga'){a.x+=Math.cos(a.a)*a.spd*dt;a.y+=Math.sin(a.a)*a.spd*dt+Math.sin(S.t*3+a.ph)*dt*8;a.f+=dt*14;
+      if(a.x<FIT.L-200||a.x>FIT.R+200||a.y<FIT.T-200||a.y>FIT.B+200)a.dead=true;continue;}
+    const th=lavaThreat(a.x,a.y);
+    if(th&&th.d<110){if(!a.flee){a.flee=1;if(a.k==='ayi')snd('hirlama',.4,1,a.x);else if(Math.random()<.5)snd('uluma',.3,1.1,a.x);}
+      a.state='walk';a.tx=a.x+th.nx*160+(Math.random()-.5)*60;a.ty=a.y+th.ny*160+(Math.random()-.5)*60;a.spd=d.run;}
+    else if(a.flee&&a.state!=='walk')a.flee=0;
+    if(a.state==='idle'){a.wait-=dt;a.f=0;
+      if(a.wait<=0){let q=null;
+        if(a.pack&&!a.pack.dead)q=randLand({x:a.pack.tx||a.pack.x,y:a.pack.ty||a.pack.y},45);
+        else q=randLand(a,a.k==='ayi'?160:220);
+        if(q){a.tx=q.x;a.ty=q.y;a.state='walk';a.spd=d.sp*(.85+Math.random()*.3);}else a.wait=1;}
+      continue;}
+    let dx=a.tx-a.x,dy=a.ty-a.y,dist=Math.hypot(dx,dy);
+    if(dist<4){a.state='idle';a.flee=0;a.wait=a.k==='ayi'?3+Math.random()*7:1.5+Math.random()*5;if(a.leader&&Math.random()<.15)snd('uluma',.25,1,a.x);continue;}
+    let vx=dx/dist,vy=dy/dist;
+    for(const t of S.towers){const ex=a.x-t.x,ey=a.y-t.y,e=Math.hypot(ex,ey);if(e<36&&e>.1){vx+=ex/e*.9;vy+=ey/e*.9;}}
+    const want=Math.atan2(vy,vx);let da=want-a.a;while(da>Math.PI)da-=6.2832;while(da<-Math.PI)da+=6.2832;a.a+=Math.max(-dt*5,Math.min(dt*5,da));
+    const m=a.spd*dt;a.x+=Math.cos(a.a)*m;a.y+=Math.sin(a.a)*m;a.f+=dt*a.spd*(a.k==='ayi'?.22:.26);
+    if(a.flee&&!landOk(a.x,a.y)&&pathNear(a.x,a.y)[0]>60){a.state='idle';a.wait=.5;a.flee=0;}
+  }
+  /* ara sıra bir karga sürüsü geçer */
+  S.crowT-=dt;
+  if(S.crowT<=0){S.crowT=18+Math.random()*25;const ang=Math.random()*6.28,cx=W/2+Math.cos(ang)*(W*.8),cy=H/2+Math.sin(ang)*(H*.8),dir=ang+Math.PI+(Math.random()-.5)*.6,n=3+(Math.random()*3|0);
+    for(let i=0;i<n;i++)S.animals.push({k:'karga',x:cx+(Math.random()-.5)*70-Math.cos(dir)*i*26,y:cy+(Math.random()-.5)*70-Math.sin(dir)*i*26,a:dir,spd:95+Math.random()*20,f:Math.random()*8,ph:Math.random()*6});
+    snd('karga',.3,1,cx);}
+  S.animals=S.animals.filter(a=>!a.dead);
+}
+const SIL={};
+function silh(n,im){if(!SIL[n]){const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);SIL[n]=c;}return SIL[n];}
+function drawAnimal(g,a,shadowOnly){
+  const d=AN[a.k],im=IMG['h_'+d.img];if(!im||!im.complete||!im.naturalWidth)return;
+  const fr=(a.f|0)%8,sz=d.len*(128/(a.k==='kurt'||a.k==='ayi'?118:a.k==='kartal'?124:110)),fly=a.k==='kartal'||a.k==='karga';
+  if(fly){const off=a.k==='kartal'?34*a.alt:18;
+    if(shadowOnly){const si=silh(d.img,im);g.save();g.translate(a.x+off,a.y+off*1.3);g.rotate(a.a+Math.PI/2);g.globalAlpha=.22;g.drawImage(si,fr*128,0,128,128,-sz*.45,-sz*.45,sz*.9,sz*.9);g.globalAlpha=1;g.restore();return;}
+  }else{if(shadowOnly)return;g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(a.x+3,a.y+4,sz*.26,sz*.26,0,0,6.28);g.fill();}
+  g.save();g.translate(a.x,a.y);g.rotate(a.a+Math.PI/2);
+  if(!fly&&a.state==='idle'){const b=1+Math.sin(S.t*2+a.x)*.015;g.scale(b,b);}
+  g.drawImage(im,fr*128,0,128,128,-sz/2,-sz/2,sz,sz);g.restore();
 }
 function burnTowers(dt){
   for(const t of S.towers){
@@ -512,7 +590,7 @@ function step(dt){
   S.enemies=S.enemies.filter(e=>!e.dead);
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
-  burnTowers(dt);burnHouses(dt);
+  burnTowers(dt);burnHouses(dt);stepAnimals(dt);
   if(S.lives<=0){S.lives=0;end(false);return;}
   if(S.active&&!S.spawns.length&&!S.enemies.length){
     S.active=false;const b=20+S.wave*3;S.gold+=b;
@@ -535,11 +613,12 @@ function end(win){
 /* gerçekçi görseller: CC0 dokular ve 3D modellerden render edilmiş görseller (kaynaklar: assets/KAYNAKLAR.md) */
 const IMG={};
 for(const n of['cimen','toprak','kaya_zemin'])IMG[n]=Object.assign(new Image(),{src:'assets/'+n+'.jpg'});
+for(const n of['kurt','ayi','kartal','karga'])IMG['h_'+n]=Object.assign(new Image(),{src:'assets/hayvan/'+n+'.png'});
 for(const n of['ev_kirmizi','ev_turuncu','ev_gri','ev_kiremit','ev_yanik','agac_cam_a','agac_cam_b','agac_yaprak_a','agac_yaprak_b','kaya_a','kaya_b','kaya_c','kaya_gri','kaya_volkan'])IMG[n]=Object.assign(new Image(),{src:'assets/'+n+'.png'});
 /* ses: CC0 efektler ve müzik (kaynaklar: assets/KAYNAKLAR.md) */
 const AU={ctx:null,buf:{},last:{},n:{},loops:{},sfx:true,mus:true};
 try{AU.sfx=localStorage.getItem('magmaSes')!=='0';AU.mus=localStorage.getItem('magmaMuzik')!=='0';}catch(e){}
-const SFX=['lav','ates','su','ruzgar','buz','tas','bomba','gurleme','tiss','alev','evrim','zafer','tik','kur','muzik'];
+const SFX=['karga','uluma','hirlama','kartal','lav','ates','su','ruzgar','buz','tas','bomba','gurleme','tiss','alev','evrim','zafer','tik','kur','muzik'];
 function auInit(){
   if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -627,7 +706,7 @@ function bake(){
   if(key===BK.key&&inside&&(Math.abs(Math.log(s0/BK.s))<.2||performance.now()-camBusy<200))return;
   /* görünen alanın biraz fazlası, kaydırınca her karede yeniden çizilmesin */
   const pw=(r-l)*.25,ph=(b-t)*.25;
-  const L=Math.min(l,Math.max(FIT.L,l-pw)),R=Math.max(r,Math.min(FIT.R,r+pw)),Tp=Math.min(t,Math.max(FIT.T,t-ph)),B=Math.max(b,Math.min(FIT.B,b+ph));
+  const L=Math.min(l,Math.max(FIT0.L,l-pw)),R=Math.max(r,Math.min(FIT0.R,r+pw)),Tp=Math.min(t,Math.max(FIT0.T,t-ph)),B=Math.max(b,Math.min(FIT0.B,b+ph));
   let s=s0;const px=(R-L)*(B-Tp)*s*s;if(px>9e6)s*=Math.sqrt(9e6/px);
   const w=Math.ceil((R-L)*s),h=Math.ceil((B-Tp)*s);
   Object.assign(BK,{key,L,T:Tp,R:L+w/s,B:Tp+h/s,s:s0});
@@ -656,14 +735,17 @@ function bake(){
 }
 function drawMap(g,tm){
   bake();
-  const x0=Math.floor(FIT.L/T)-1,x1=Math.ceil(FIT.R/T)+1,bw=BK.R-BK.L,bh=BK.B-BK.T;
-  g.drawImage(BG1,BK.L,BK.T,bw,bh);
+  const x0=Math.floor(FIT0.L/T)-1,x1=Math.ceil(FIT0.R/T)+1,bw=BK.R-BK.L,bh=BK.B-BK.T;
+  /* önbellekten sadece ekranda görünen parça çizilir */
+  const vl=Math.max(BK.L,-ox/sc-2),vt=Math.max(BK.T,-oy/sc-2),vr=Math.min(BK.R,(vw-ox)/sc+2),vb=Math.min(BK.B,(vh-oy)/sc+2),ks=BG1.width/bw;
+  const blit=c=>{if(vr>vl&&vb>vt)g.drawImage(c,(vl-BK.L)*ks,(vt-BK.T)*ks,(vr-vl)*ks,(vb-vt)*ks,vl,vt,vr-vl,vb-vt);};
+  blit(BG1);
   // volkan ağzı ve lav gölü
   if(x0<0){
     g.fillStyle='#c2361b';g.beginPath();g.ellipse(x0*T*.5,LY,-x0*T*.45+T,T*2.6,0,0,6.28);g.fill();
     g.fillStyle='#ff7a1f';g.beginPath();g.ellipse(x0*T*.5,LY,-x0*T*.3+T*.6,T*1.9,0,0,6.28);g.fill();}
   g.globalCompositeOperation='multiply';g.drawImage(EC,0,0,W,H);g.globalCompositeOperation='source-over';
-  g.drawImage(BG2,BK.L,BK.T,bw,bh);
+  blit(BG2);
   g.fillStyle='#3a2b27';g.beginPath();g.ellipse(0,LY,T*1.2,T*1.65,0,0,6.28);g.fill();
   g.fillStyle='#c2361b';g.beginPath();g.ellipse(0,LY,T*1.0,T*1.45,0,0,6.28);g.fill();
   g.fillStyle='#ff7a1f';g.beginPath();g.ellipse(0,LY,T*.75,T*1.15,0,0,6.28);g.fill();
@@ -843,6 +925,8 @@ function draw(){
   drawMap(g,tm);
   for(const t of S.towers)if(TD[t.k].b==='aura'&&t.on&&eff(t)){g.fillStyle='rgba(220,245,255,.08)';circ(g,t.x,t.y,st(t).range);}
   if(S.sel){const r=st(S.sel).range;g.fillStyle='#ffffff1c';g.strokeStyle='#ffffffaa';g.lineWidth=2;g.beginPath();g.arc(S.sel.x,S.sel.y,r,0,6.28);g.fill();g.stroke();}
+  for(const a of S.animals)if(a.k==='kurt'||a.k==='ayi')drawAnimal(g,a);
+  for(const a of S.animals)drawAnimal(g,a,true);
   for(const w of S.wets){g.fillStyle='rgba(255,'+(90+w.life*80|0)+',30,'+Math.min(.9,w.life*.6)+')';g.fillRect(w.x-w.r*.8,w.y-w.r*.8,w.r*1.6,w.r*1.6);}
   drawWater(g,tm);
   for(const t of S.towers)drawAim(g,t,t===S.sel);
@@ -896,6 +980,7 @@ function draw(){
     else{g.fillStyle=p.c;circ(g,p.x,p.y,p.r);}
   }
   g.globalAlpha=1;
+  for(const a of S.animals)if(a.k==='kartal'||a.k==='karga')drawAnimal(g,a);
 }
 
 /* ---------- arayüz ---------- */
@@ -999,7 +1084,7 @@ C.addEventListener('pointermove',e=>{
   }else if(!gest.pinch){
     const dx=e.clientX-gest.x,dy=e.clientY-gest.y;
     if(!gest.moved&&Math.hypot(dx,dy)>(e.pointerType==='mouse'?6:12))gest.moved=true;
-    if(gest.moved){CX=gest.cx-dx/sc;CY=gest.cy-dy/sc;cam();if(Z>1)C.style.cursor='grabbing';}
+    if(gest.moved){CX=gest.cx-dx/sc;CY=gest.cy-dy/sc;cam();C.style.cursor='grabbing';}
   }
 });
 C.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){S.hover=null;S.hw=null;}});
@@ -1047,7 +1132,7 @@ function tap(e){
     ui(true);
   }else clearSel();
 }
-$('zin').onclick=()=>zoomBy(1.5);$('zout').onclick=()=>zoomBy(1/1.5);$('zfit').onclick=()=>{camAnim={z:1,sx:vcx,sy:vcy};};
+$('zin').onclick=()=>zoomBy(1.5);$('zout').onclick=()=>zoomBy(1/1.5);$('zfit').onclick=()=>{camAnim={z:1,sx:vcx,sy:vcy,home:true};};
 chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)pick(b.dataset.k);});
 $('next').onclick=startWave;
 $('fix').onclick=repairAll;
@@ -1055,7 +1140,7 @@ $('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
 $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
-$('ovB').onclick=()=>{if(innerHeight>innerWidth*1.2)setTimeout(()=>toast('Telefonu yan çevirirsen harita büyür'),300);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;S.started=true;ui(true);};
+$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(innerHeight>innerWidth*1.2)setTimeout(()=>toast('Telefonu yan çevirirsen harita büyür'),300);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;S.started=true;ui(true);};
 const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
 if(!fsOk)$('fs').hidden=true;
 function fs(){
@@ -1081,7 +1166,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='n'||e.key==='N')togSfx();
   else if(e.key==='+'||e.key==='=')zoomBy(1.5);
   else if(e.key==='-'||e.key==='_')zoomBy(1/1.5);
-  else if(e.key==='0')camAnim={z:1,sx:vcx,sy:vcy};
+  else if(e.key==='0')camAnim={z:1,sx:vcx,sy:vcy,home:true};
   else if(e.key.startsWith('Arrow')){e.preventDefault();const k=120/sc;CX+=e.key==='ArrowLeft'?-k:e.key==='ArrowRight'?k:0;CY+=e.key==='ArrowUp'?-k:e.key==='ArrowDown'?k:0;cam();}
 });
 
@@ -1090,24 +1175,28 @@ function resize(){
   C.width=Math.round(vw*dpr);C.height=Math.round(vh*dpr);
   const bh=$('bar').getBoundingClientRect().height,ah=vh-bh-8;
   sc0=Math.min(vw/W,ah/H);VT=bh;vcx=vw/2;vcy=(bh+vh)/2;
-  FIT={L:W/2-vcx/sc0,R:W/2+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};
+  FIT0={L:W/2-vcx/sc0,R:W/2+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};
+  FIT={L:FIT0.L-MX,R:FIT0.R+MX,T:FIT0.T-MY,B:FIT0.B+MY};
   cam();
 }
 /* kamerayı uygula: görünen alan, tüm haritanın göründüğü 1x çerçevenin dışına çıkmaz */
 function cam(){
   Z=Math.max(1,Math.min(ZMAX,Z));sc=sc0*Z;
   const hw=vw/2/sc,hh=(vh-VT)/2/sc,fw=vw/2/sc0,fh=(vh-VT)/2/sc0;
-  CX=Math.max(W/2-fw+hw,Math.min(W/2+fw-hw,CX));CY=Math.max(H/2-fh+hh,Math.min(H/2+fh-hh,CY));
+  CX=Math.max(W/2-fw+hw-MX,Math.min(W/2+fw-hw+MX,CX));CY=Math.max(H/2-fh+hh-MY,Math.min(H/2+fh-hh+MY,CY));
   ox=vcx-CX*sc;oy=vcy-CY*sc;
-  $('zfit').disabled=Z<1.01;$('zin').disabled=Z>ZMAX-.01;$('zout').disabled=Z<1.01;
+  $('zfit').disabled=Z<1.01&&Math.abs(CX-W/2)<1&&Math.abs(CY-H/2)<1;$('zin').disabled=Z>ZMAX-.01;$('zout').disabled=Z<1.01;
 }
 const ro=new ResizeObserver(resize);ro.observe(document.body);ro.observe($('bar'));
 
 let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(camAnim){const f=Math.pow(camAnim.z/Z,1-Math.exp(-dt*12));zoomAt(f,camAnim.sx,camAnim.sy);camBusy=now;if(Math.abs(Math.log(camAnim.z/Z))<.004){zoomAt(camAnim.z/Z,camAnim.sx,camAnim.sy);camAnim=null;}}
+  if(camAnim){const k=1-Math.exp(-dt*12),f=Math.pow(camAnim.z/Z,k);zoomAt(f,camAnim.sx,camAnim.sy);camBusy=now;
+    if(camAnim.home){CX+=(W/2-CX)*k;CY+=(H/2-CY)*k;cam();}
+    if(Math.abs(Math.log(camAnim.z/Z))<.004&&(!camAnim.home||Math.hypot(CX-W/2,CY-H/2)<1)){zoomAt(camAnim.z/Z,camAnim.sx,camAnim.sy);if(camAnim.home){CX=W/2;CY=H/2;cam();}camAnim=null;}}
   if(S.started&&!S.paused&&!S.over)for(let i=0;i<S.speed;i++){step(dt);if(S.over)break;}
+  else if(!S.paused){S.t+=dt;stepAnimals(dt);}
   draw();ui();auTick();
   chips.children[2].icon();
   requestAnimationFrame(loop);

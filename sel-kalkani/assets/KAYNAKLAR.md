@@ -18,7 +18,17 @@ Bu klasördeki bütün görseller ve sesler CC0 (kamu malı) lisanslıdır. Her 
 | ev_kirmizi.png, ev_turuncu.png, ev_gri.png, ev_kiremit.png | ambientCG RoofingTiles006, 011A, 013A, 014A çatı dokuları ve PaintedPlaster004, 006, 017, 018 sıva dokuları (zuujis-cc0/ambientcg-materials-roofing-tiles, zuujis-cc0/ambientcg-materials-painted-plaster) | Bu dokularla three.js'te basit bir ev modeli kurulup yukarıdan render edildi |
 | ev_yanik.png | Aynı ev modeli | Kömürleşmiş malzemeler ve çökmüş çatıyla render edildi |
 
-## Sesler (assets/ses)
+## Hayvanlar (assets/hayvan)
+
+Quaternius'un CC0 hayvan modelleri (OpenGameArt; GitHub aynası zuujis-cc0/opengameart-quaternius-3d-art). Modellerde renk yoktu, renkleri biz boyadık. Her biri three.js'te kendi animasyonuyla oynatılıp tam üstten 8 kare olarak render edildi.
+
+| Dosya | Model | Ne yapıldı |
+|---|---|---|
+| kurt.png | Animal Pack Vol.2 / Wolf (yürüme animasyonu) | Gri kurt rengi, koyu sırt |
+| ayi.png | Aynı kurt modeli | Bu pakette ayı yok: kurt modeli gövdesi genişletilip kuyruğu ve burnu kısaltılarak ayıya çevrildi, kahverengiye boyandı |
+| kartal.png | Animal Pack Vol.2 / Eagle (uçma animasyonu) | Kahverengi kanat, beyaz baş ve kuyruk |
+| karga.png | Animals Pack / bird (kanat çırpma animasyonu) | Siyah karga rengi |
+
 
 Hepsi OpenGameArt'tan, GitHub aynaları zuujis-cc0/opengameart-sound-effect ve zuujis-cc0/opengameart-music depolarında. Kırpıldı, tek kanala indirildi, döngüler dikişsiz olacak şekilde uçları karıştırıldı, MP3'e çevrildi.
 
@@ -37,6 +47,10 @@ Hepsi OpenGameArt'tan, GitHub aynaları zuujis-cc0/opengameart-sound-effect ve z
 | evrim.mp3 | 150-combat-sound-effects / Healing Spell Impact 1 | Taret birleşmesi |
 | zafer.mp3 | level-complete-splash / levelcompletesplash_0.wav | Dalga bitti |
 | tik.mp3, kur.mp3 | 5-blip-ui-sound-effects / blipUI1, blipUI3 | Seçme, kurma, yükseltme |
+| karga.mp3 | crow / crow_0.ogg | Karga sürüsü |
+| uluma.mp3 | 25-sounds-from-avalanche-minigame / howl.ogg | Kurt uluması |
+| hirlama.mp3 | dog-growl / dog-growl.ogg (kalınlaştırıldı) | Kaçan ayı |
+| kartal.mp3 | various-sound-effects-0 / snd_birdscream.wav | Kartal çığlığı |
 | muzik.mp3 | dark-forcesloop / dark_forces_loop_0.mp3 (opengameart-music-14) | Arka plan müziği |
 
 Asıllar: https://ambientcg.com, https://polyhaven.com ve https://opengameart.org
