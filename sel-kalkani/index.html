@@ -143,16 +143,18 @@ const ED={
   dalga:{hp:125,sp:.9,gold:12,hit:2,r:20},
   tsunami:{hp:950,sp:.55,gold:120,hit:8,r:30}
 };
-const G=4,GW=W/G,GH=H/G;
+const G=3,GW=W/G,GH=H/G;
 const MC=document.createElement('canvas');MC.width=GW;MC.height=GH;const M=MC.getContext('2d');
 const MI=M.createImageData(GW,GH),MU=new Uint32Array(MI.data.buffer);
-const DN=new Float32Array(GW*GH),DF=new Float32Array(GW*GH),DS=new Float32Array(GW*GH),GN=new Float32Array(GW*GH).map(()=>Math.random()*40);
-const GC=document.createElement('canvas');GC.width=GW/4;GC.height=GH/4;const GG=GC.getContext('2d');
-const rgb=(r,g,b)=>((255<<24)|(b<<16)|(g<<8)|r)>>>0;
-const PAL=[rgb(96,22,8),rgb(194,50,24),rgb(255,104,30),rgb(255,160,42),rgb(255,226,110)];
-const PALC=[rgb(34,27,25),rgb(56,45,41),rgb(80,62,56),rgb(190,70,25),rgb(255,140,50)];
-const KER=[];for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){const w=Math.exp(-(x*x+y*y)/2.6)*.75;if(w>.05)KER.push(x,y,w);}
-const PN={damla:60,akinti:40,dev:90,dalga:140,tsunami:320};
+const DN=new Float32Array(GW*GH),DT=new Float32Array(GW*GH),DH=new Float32Array(GW*GH),DK=new Float32Array(GW*GH);
+const GC=document.createElement('canvas');GC.width=GW/5|0;GC.height=GH/5|0;const GG=GC.getContext('2d');
+/* sıcaklık -> renk: soğuk kabuk siyah, sonra koyu kırmızı, turuncu, sarı, beyaz */
+const LUT=new Uint32Array(256);
+{const st=[[0,22,12,9],[.22,60,18,8],[.4,150,30,10],[.58,225,70,14],[.74,255,130,25],[.88,255,195,60],[1,255,245,180]];
+ for(let i=0;i<256;i++){const t=i/255;let k=0;while(k<st.length-2&&t>st[k+1][0])k++;const A=st[k],B=st[k+1],f=(t-A[0])/(B[0]-A[0]);
+  LUT[i]=((Math.round(A[3]+(B[3]-A[3])*f)<<16)|(Math.round(A[2]+(B[2]-A[2])*f)<<8)|Math.round(A[1]+(B[1]-A[1])*f))>>>0;}}
+const KER=[];for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){const w=Math.exp(-(x*x+y*y)/4.5);if(w>.1)KER.push(x,y,w);}
+const PN={damla:60,akinti:42,dev:85,dalga:130,tsunami:300};
 const EV={damla:[17,40],akinti:[13,40],dev:[21,48],dalga:[26,60],tsunami:[34,100]};
 function st(t){
   const d=TD[t.k],l=t.lv-1;
@@ -192,8 +194,13 @@ function circ(g,x,y,r){g.beginPath();g.arc(x,y,r,0,6.2832);g.fill();}
 function spawn(k,n,d,mul){
   const p=posAt(d),hp=ED[k].hp*Math.pow(1.11,n-1)*(mul||1);
   let ci=CORN.findIndex(c=>c.d>d);if(ci<0)ci=CORN.length;
-  const hl=EV[k][1],N=PN[k],ps=new Float32Array(N*4);
-  for(let j=0;j<N;j++){ps[j*4]=(Math.random()*2-1)*hl;ps[j*4+1]=Math.random()+Math.random()-1;ps[j*4+2]=Math.random()*6.28;ps[j*4+3]=.3+Math.random()*.7;}
+  const hl=EV[k][1],N=PN[k],ps=new Float32Array(N*5);
+  for(let j=0;j<N;){
+    const v=Math.random()+Math.random()-1,u=(Math.random()*2-1)*hl,rel=.35+.85*(1-v*v)+Math.random()*.15;
+    const crust=Math.random()<.08+.4*v*v,m=crust?Math.min(N-j,4+(Math.random()*4|0)):1;
+    for(let q=0;q<m;q++,j++){const o=j*5;ps[o]=u+(crust?(Math.random()-.5)*14:0);ps[o+1]=Math.max(-1,Math.min(1,v+(crust?(Math.random()-.5)*.25:0)));
+      ps[o+2]=Math.random()*6.28;ps[o+3]=rel;ps[o+4]=crust?1:0;}
+  }
   S.enemies.push({k,n,d,x:p[0],y:p[1],hp,max:hp,slowT:0,slow:1,frzT:0,ci,dead:false,ps});
 }
 function hurt(e,a){
@@ -279,7 +286,7 @@ function step(dt){
     const f=e.frzT>0?0:e.slowT>0?e.slow:1;
     e.d+=ED[e.k].sp*T*f*dt;
     {const ps=e.ps,hl=EV[e.k][1],mv=ED[e.k].sp*T*f*dt*.7;
-     for(let j=0;j<ps.length;j+=4){ps[j]+=mv*ps[j+3];if(ps[j]>hl){ps[j]-=2*hl;ps[j+1]=Math.random()+Math.random()-1;}}}
+     for(let j=0;j<ps.length;j+=5){ps[j]+=mv*ps[j+3];if(ps[j]>hl){ps[j]-=2*hl;const v=Math.random()+Math.random()-1;ps[j+1]=v;ps[j+3]=.35+.85*(1-v*v)+Math.random()*.15;}}}
     const p=posAt(e.d);e.x=p[0];e.y=p[1];
     if(e.ci<CORN.length&&e.d>=CORN[e.ci].d){splashAt(CORN[e.ci],EV[e.k][0],Math.round(EV[e.k][0]/4));e.ci++;}
     if((e.k==='dalga'||e.k==='tsunami')&&f&&Math.random()<dt*4){const i=Math.min(NS-1,Math.round(e.d/WS)),q=PP[i],s=Math.random()<.5?1:-1,w=EV[e.k][0];
@@ -479,35 +486,40 @@ function field(){
 }
 /* magma: küçük parçacıklar piksel ızgarasında birleşir */
 function drawWater(g,tm){
-  DN.fill(0);DF.fill(0);DS.fill(0);
+  DN.fill(0);DT.fill(0);DH.fill(0);DK.fill(0);
   for(const e of S.enemies){
-    const[wm,hl]=EV[e.k],r=Math.max(0,e.hp/e.max),hw=wm*(.55+.45*Math.sqrt(r)),ps=e.ps,fz=e.frzT>0,sl=e.slowT>0;
-    const n=Math.ceil(ps.length/4*(.35+.65*r));
+    const[wm,hl]=EV[e.k],r=Math.max(0,e.hp/e.max),hw=wm*(.55+.45*Math.sqrt(r)),ps=e.ps;
+    const tk=e.frzT>0?.13:e.slowT>0?.62:1,n=Math.ceil(ps.length/5*(.35+.65*r));
     for(let j=0;j<n;j++){
-      const u=ps[j*4],x=u/hl,sh=x>0?Math.pow(Math.max(0,1-x*x),.35):Math.pow(Math.max(0,1-x*x),.8);
+      const o=j*5,u=ps[o],x=u/hl,sh=x>0?Math.pow(Math.max(0,1-x*x),.35):Math.pow(Math.max(0,1-x*x),.8);
       const d=e.d+u;if(d<0||d>LEN)continue;
-      const p=PP[Math.min(NS-1,Math.round(d/WS))];
-      const v=Math.max(-1,Math.min(1,ps[j*4+1]+Math.sin(tm*(2+ps[j*4+3]*3)+ps[j*4+2])*.18))*hw*sh;
-      const gx=((p[0]+p[2]*v)/G)|0,gy=((p[1]+p[3]*v)/G)|0;
+      const fi=Math.min(NS-1.001,Math.max(0,d/WS)),i0=fi|0,fr=fi-i0,p=PP[i0],q=PP[i0+1];
+      const v0=Math.max(-1,Math.min(1,ps[o+1]+Math.sin(tm*(1.5+ps[o+3]*2)+ps[o+2])*.1)),v=v0*hw*sh;
+      const px=p[0]+(q[0]-p[0])*fr,py=p[1]+(q[1]-p[1])*fr,nx=p[2]+(q[2]-p[2])*fr,ny=p[3]+(q[3]-p[3])*fr;
+      const gx=Math.round((px+nx*v)/G),gy=Math.round((py+ny*v)/G);
+      const cr=ps[o+4],h=(1-.3*Math.abs(v0))*(.92+Math.sin(tm*3+ps[o+2])*.08);
       for(let k=0;k<KER.length;k+=3){
         const xx=gx+KER[k],yy=gy+KER[k+1];if(xx<0||yy<0||xx>=GW||yy>=GH)continue;
-        const c=yy*GW+xx,w=KER[k+2];DN[c]+=w;if(fz)DF[c]+=w;else if(sl)DS[c]+=w;
+        const c=yy*GW+xx,w=KER[k+2];DN[c]+=w;DT[c]+=w*cr;DH[c]+=w*h;DK[c]+=w*tk;
       }
     }
   }
   MU.fill(0);
   for(let c=0;c<DN.length;c++){
-    const D=DN[c];if(D<.6)continue;
-    if(DF[c]>D*.5){const L=D;MU[c]=PALC[L<1.2?0:L<2.6?1:L<4.5?2:(GN[c]%1)<.5?3:4];continue;}
-    const L=D*(.93+.14*Math.sin(tm*4+GN[c]));
-    let lv=L<1.1?0:L<2.4?1:L<4?2:L<6?3:4;
-    if(DS[c]>D*.5)lv=Math.max(0,lv-1);
-    MU[c]=PAL[lv];
+    const D=DN[c];if(D<.4)continue;
+    const al=D>.8?255:((D-.4)/.4*255)|0;
+    const cr=DT[c]/D,heat=DH[c]/D*Math.min(1,.42+D*.16);
+    let t;
+    if(cr>.56)t=.04+(1-cr)*.42;
+    else if(cr>.4)t=.8+(cr-.4)*.9;
+    else t=.38+heat*.62;
+    t*=DK[c]/D;
+    MU[c]=(LUT[Math.max(0,Math.min(255,t*255|0))]|(al<<24))>>>0;
   }
   M.putImageData(MI,0,0);
   GG.clearRect(0,0,GC.width,GC.height);GG.drawImage(MC,0,0,GC.width,GC.height);
-  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.6;g.drawImage(GC,-10,-10,W+20,H+20);g.restore();
-  g.imageSmoothingEnabled=false;g.drawImage(MC,0,0,W,H);g.imageSmoothingEnabled=true;
+  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.45;g.drawImage(GC,-12,-12,W+24,H+24);g.restore();
+  g.drawImage(MC,0,0,W,H);
   for(const e of S.enemies){
     if(e.hp>=e.max||e.k==='damla'||e.k==='akinti')continue;
     const bw=EV[e.k][0]*1.6;
