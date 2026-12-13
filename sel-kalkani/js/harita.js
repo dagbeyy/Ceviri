@@ -4,6 +4,8 @@ const C=$('c'),X=C.getContext('2d');
 const COLS=26,ROWS=16,VC=COLS-1,T=60,W=COLS*T,H=ROWS*T,MAXW=20,AIMR=T*1.15;
 let vw=0,vh=0,dpr=1,sc=1,ox=0,oy=0,sc0=1,Z=1,CX=W/2,CY=H/2,VT=0,vcx=0,vcy=0,camAnim=null,camBusy=0,FIT={L:0,T:0,R:W,B:H},FIT0=FIT;
 const MX=T*4,MY=T*3;
+/* volkan: ölçeği ve kraterin x konumu (lav yarığının ucu yolun başına, x=-0.1T'ye gelir) */
+const VS=.85,VPX=-.1*T-2.25*VS*T;
 
 /* ---------- harita ---------- */
 const MAPS=[
@@ -70,6 +72,8 @@ function buildMap(m){
   }
   for(let r=0;r<ROWS;r++)BLOCK.add(VC+','+r);
   const lr=Math.floor(LY/T);for(let r=lr-1;r<=lr+1;r++)BLOCK.add('0,'+r);
+  /* volkanın eteği: ilk sütunda dağın üstüne taret kurulmaz */
+  for(let r=0;r<ROWS;r++)if(Math.hypot(.5*T-VPX,(r+.5)*T-LY)<T*2.9)BLOCK.add('0,'+r);
   /* yol kenarındaki çakıl taşları */
   PEB=[];
   for(let i=2;i<NS;i+=3){for(const sd of[-1,1]){const h=Math.sin(i*12.9898+sd*78.233)*43758.5453,r=h-Math.floor(h);if(r<.45)continue;

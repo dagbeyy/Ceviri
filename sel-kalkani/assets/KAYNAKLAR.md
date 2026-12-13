@@ -17,6 +17,7 @@ Bu klasördeki bütün görseller ve sesler CC0 (kamu malı) lisanslıdır. Her 
 | kaya_gri.png | Poly Haven moon_rock_03 (zuujis-cc0/polyhaven-models-nature-3) | Üstten render edildi |
 | ev_kirmizi.png, ev_turuncu.png, ev_gri.png, ev_kiremit.png | ambientCG RoofingTiles006, 011A, 013A, 014A çatı dokuları ve PaintedPlaster004, 006, 017, 018 sıva dokuları (zuujis-cc0/ambientcg-materials-roofing-tiles, zuujis-cc0/ambientcg-materials-painted-plaster) | Bu dokularla three.js'te basit bir ev modeli kurulup yukarıdan render edildi |
 | ev_yanik.png | Aynı ev modeli | Kömürleşmiş malzemeler ve çökmüş çatıyla render edildi |
+| volkan.webp | Poly Haven rock_ground ve burned_ground_01 dokuları (zuujis-cc0/polyhaven-textures-ground-and-terrain-4, zuujis-cc0/polyhaven-textures-ground-and-terrain), ambientCG Rock006 (zuujis-cc0/ambientcg-materials-rock) | Bu dokularla three.js'te yükseklik haritasından bir volkan dağı (krater, lav gölü, lav yarığı, erozyon oyuntuları) kurulup 18° eğik açıyla yukarıdan render edildi. Lav dokusu kodla üretildi |
 
 ## Hayvanlar (assets/hayvan)
 

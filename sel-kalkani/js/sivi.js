@@ -149,6 +149,7 @@ function draw(){
     else if(p.t==='jet'){const k=1-a;g.globalAlpha=k>.7?(1-k)*2.5:.9;g.fillStyle=p.ice?(k<.4?'#ffffff':'#d8f3ff'):k<.3?'#ffffff':k<.7?'#8fd0ff':'#e6eef2';circ(g,p.x,p.y,p.r*(1+k*1.8));}
     else if(p.t==='fire'){const k=1-a;g.globalCompositeOperation=k>.75?'source-over':'lighter';g.globalAlpha=k>.75?(1-k)*2:Math.min(1,a*1.6);g.fillStyle=k<.25?'#fff2a0':k<.5?'#ffad2a':k<.75?'#ff5a1f':'#5d4f4a';circ(g,p.x,p.y,p.r*(1+k*2.6));g.globalCompositeOperation='source-over';}
     else if(p.t==='flame'){const k=1-a,R=p.r*(2.2+k*2.2);g.globalCompositeOperation='lighter';g.globalAlpha=Math.min(1,a*1.4)*.8;g.drawImage(FLM[Math.min(3,k*4|0)],p.x-R,p.y-R,R*2,R*2);g.globalCompositeOperation='source-over';}
+    else if(p.t==='smoke'){const k=1-a,R=p.r*(1+k*2.4);g.globalAlpha=Math.min(1,k*5)*a*p.o;if(p.k===2)g.globalCompositeOperation='lighter';g.drawImage(SMK[p.k],p.x-R,p.y-R,R*2,R*2);g.globalCompositeOperation='source-over';}
     else if(p.t==='steam'){g.fillStyle=p.c;circ(g,p.x,p.y,p.r*(1.6-a*.6));}
     else{g.fillStyle=p.c;circ(g,p.x,p.y,p.r);}
   }

@@ -47,7 +47,7 @@ function paintBG1(g,L,Tp,R,B){
     if(n<.09)spr(g,ROCKS[hash(x,y,5)*4|0],cx,cy,14+n*90);
   }
   if(x0<0){g.fillStyle=pat(g,'kaya_zemin',.4)||'#3a2b27';g.fillRect(x0*T,y0*T,-x0*T,(y1-y0)*T);
-    for(let y=y0;y<y1;y++)for(let x=x0;x<0;x++){const n=hash(x,y,7);if(n<.45&&!spr(g,'kaya_volkan',x*T+hash(x,y,8)*60,y*T+hash(x,y,9)*60,22+n*50)){g.fillStyle='#2c201d';circ(g,x*T+30,y*T+30,8);}}}
+    for(let y=y0;y<y1;y++)for(let x=x0;x<0;x++){const n=hash(x,y,7);if(n<.45&&Math.hypot(x*T+30-VPX,y*T+30-LY)>T*3.4&&!spr(g,'kaya_volkan',x*T+hash(x,y,8)*60,y*T+hash(x,y,9)*60,22+n*50)){g.fillStyle='#2c201d';circ(g,x*T+30,y*T+30,8);}}}
 }
 function paintBG2(g,L,Tp,R,B){
   const line=(w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.lineCap='round';g.beginPath();WP.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();};
@@ -103,20 +103,39 @@ function chunksFor(){
   if(CH.size>cap){const L=[...CH.entries()].sort((p,q)=>p[1].used-q[1].used);for(let i=0;i<L.length&&CH.size>cap;i++)if(L[i][1].used<chFrame)CH.delete(L[i][0]);}
   return fb.concat(vis);
 }
+/* volkan: sol kenarda, krateri VPX'te; lav yarığı yolun başına (x=-0.7T) akar.
+   Görsel 9×9.4 karelik alanı kaplar; zemin merkezi görselin (0.5, 5.1/9.4) noktasıdır. */
+const VCH=[[.35,1.85],[.9,1.55],[1.45,1.05],[1.95,.5]];
+const vchY=x=>(.22*Math.sin(x*1.4+.5)-.08*Math.sin(x*3.1))*.95;
+function drawVolcano(g,tm){
+  const U=VS*T;
+  if(ok('b_volkan'))g.drawImage(IMG.b_volkan,VPX-4.5*U,LY-5.1*U,9*U,9.4*U);
+  else{g.fillStyle='#3a2b27';g.beginPath();g.ellipse(VPX,LY,T*3.4,T*3.2,0,0,6.28);g.fill();g.fillStyle='#c2361b';g.beginPath();g.ellipse(VPX,LY-T*.6,T*.8,T*.75,0,0,6.28);g.fill();}
+  /* krater ve yarıktaki lavın nabız gibi atan parıltısı */
+  const pu=.78+.16*Math.sin(tm*1.7)+.08*Math.sin(tm*4.9);
+  g.globalCompositeOperation='lighter';
+  g.globalAlpha=.5*pu;g.drawImage(GLOWC,VPX-1.5*U,LY-.6*U-1.25*U,3*U,2.5*U);
+  for(const[x,h]of VCH){g.globalAlpha=.32*pu*(.7+.3*Math.sin(tm*3+x*4));g.drawImage(GLOWC,VPX+x*U-.75*U,LY+(vchY(x)-h*.31)*U-.55*U,1.5*U,1.1*U);}
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;
+}
+/* yumuşak duman bulutu görselleri: koyu kül, açık gri, lavın aydınlattığı turuncu */
+const SMK=['48,42,38','110,104,98','255,120,40'].map(c=>{const v=document.createElement('canvas');v.width=v.height=64;const g=v.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0,'rgba('+c+',.9)');r.addColorStop(.45,'rgba('+c+',.45)');r.addColorStop(1,'rgba('+c+',0)');g.fillStyle=r;g.fillRect(0,0,64,64);return v;});
+/* volkanın dumanı ve kıvılcımları (oyun adımında) */
+function volcanoFx(dt){
+  if(S.parts.length>240)return;
+  const cx=VPX,cy=LY-.6*VS*T;
+  if(Math.random()<dt*4)part({t:'smoke',k:Math.random()<.6?0:1,o:.55,x:cx+(Math.random()-.5)*T*.7,y:cy-T*.15,vx:5+Math.random()*9,vy:-12-Math.random()*9,r:12+Math.random()*8,life:3.5+Math.random()*2});
+  if(Math.random()<dt*1.5)part({t:'smoke',k:2,o:.35,x:cx+(Math.random()-.5)*T*.5,y:cy,vx:3,vy:-16,r:10,life:1.3});
+  if(Math.random()<dt*.9)for(let i=0,n=2+Math.random()*4|0;i<n;i++)part({t:'ember',x:cx+(Math.random()-.5)*T*.5,y:cy,vx:(Math.random()-.5)*70,vy:-70-Math.random()*70,c:Math.random()<.5?'#ffd34d':'#ff8a2a',r:1.2+Math.random(),life:.7+Math.random()*.4});
+}
 function drawMap(g,tm){
   const CHS=chunksFor();
   const x0=Math.floor(FIT0.L/T)-1,x1=Math.ceil(FIT0.R/T)+1;
   viewBG(g,CHS);blitV(g,VB.a);
-  // volkan ağzı ve lav gölü
-  if(x0<0){
-    g.fillStyle='#c2361b';g.beginPath();g.ellipse(x0*T*.5,LY,-x0*T*.45+T,T*2.6,0,0,6.28);g.fill();
-    g.fillStyle='#ff7a1f';g.beginPath();g.ellipse(x0*T*.5,LY,-x0*T*.3+T*.6,T*1.9,0,0,6.28);g.fill();}
   g.globalCompositeOperation='multiply';g.drawImage(EC,0,0,W,H);g.globalCompositeOperation='source-over';
   blitV(g,VB.b);
-  g.fillStyle='#3a2b27';g.beginPath();g.ellipse(0,LY,T*1.2,T*1.65,0,0,6.28);g.fill();
-  g.fillStyle='#c2361b';g.beginPath();g.ellipse(0,LY,T*1.0,T*1.45,0,0,6.28);g.fill();
-  g.fillStyle='#ff7a1f';g.beginPath();g.ellipse(0,LY,T*.75,T*1.15,0,0,6.28);g.fill();
-  g.fillStyle='#ffd34d';for(let k=0;k<6;k++){const a=k*1.1+tm*.6;circ(g,Math.abs(Math.cos(a))*T*.5,LY+Math.sin(a*1.3)*T*.8,3+Math.sin(tm*3+k)*2);}
+  drawVolcano(g,tm);
   // kömürleşme ve sıcak iz
   g.lineCap='round';g.lineWidth=T*.84;
   const band=(arr,col)=>{for(let b=1;b<=5;b++){g.strokeStyle=col(b);g.beginPath();let any=false;

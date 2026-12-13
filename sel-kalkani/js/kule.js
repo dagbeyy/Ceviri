@@ -113,13 +113,13 @@ function step(dt){
   }
   S.drops=S.drops.filter(q=>!q.done);
   for(const w of S.wets)w.life-=dt;S.wets=S.wets.filter(w=>w.life>0);
-  for(const p of S.parts){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t==='dot'){p.vx*=.92;p.vy*=.92;}else if(p.t==='jet'){p.vx*=.95;p.vy*=.95;}else if(p.t==='fire'||p.t==='flame'){p.vy-=30*dt;}}
+  for(const p of S.parts){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t==='dot'){p.vx*=.92;p.vy*=.92;}else if(p.t==='jet'){p.vx*=.95;p.vy*=.95;}else if(p.t==='fire'||p.t==='flame'){p.vy-=30*dt;}else if(p.t==='ember')p.vy+=150*dt;}
   S.parts=S.parts.filter(p=>p.life>0);
   S.enemies=S.enemies.filter(e=>!e.dead);
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
   stepUnits(dt);stepMons(dt);
-  burnTowers(dt);burnHouses(dt);stepAnimals(dt);
+  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);
   if(S.lives<=0){S.lives=0;end(false);return;}
   if(S.active&&!S.spawns.length&&!S.enemies.length&&!S.mons.length){
     S.active=false;const b=20+S.wave*3;S.gold+=b;

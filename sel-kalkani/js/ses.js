@@ -47,6 +47,8 @@ function togSfx(){AU.sfx=!AU.sfx;try{localStorage.setItem('magmaSes',AU.sfx?'1':
 function togMus(){AU.mus=!AU.mus;try{localStorage.setItem('magmaMuzik',AU.mus?'1':'0')}catch(e){}auInit();if(AU.mg)AU.mg.gain.value=AU.mus?1:0;auBtns();toast(AU.mus?'Müzik açık':'Müzik kapalı');}
 const TREES=['agac_cam_a','agac_cam_b','agac_yaprak_a','agac_yaprak_b'],ROCKS=['kaya_a','kaya_b','kaya_c','kaya_gri'];
 const ok=n=>IMG[n].complete&&IMG[n].naturalWidth>0;
+/* volkan: 3B dağ modelinden render edilmiş görsel (her karede çizilir, arka plan karolarına girmez) */
+IMG.b_volkan=Object.assign(new Image(),{src:'assets/volkan.webp'});
 function pat(g,n,k){if(!ok(n))return null;const c=g.__p||(g.__p={}),key=n+k;
   if(!c[key]){const p=g.createPattern(IMG[n],'repeat');if(p&&p.setTransform)p.setTransform(new DOMMatrix().scaleSelf(k,k));c[key]=p;}return c[key];}
 function spr(g,n,x,y,size,rot){if(!ok(n))return false;g.save();g.translate(x,y);if(rot)g.rotate(rot);g.drawImage(IMG[n],-size/2,-size/2,size,size);g.restore();return true;}

@@ -3,6 +3,8 @@
    Büyük dünyada oyun, birimlerin rahat görüneceği bir yakınlıkta başlar. */
 const startZ=()=>Math.max(1,Math.min(ZMAX,(vw>900?.95:.62)/sc0));
 const ZMAX=4.8,ptrs=new Map();let gest=null;
+/* kameranın 'ev' noktası: geniş ekranda biraz sola kayar ki sol kenardaki volkan görünsün (köy yine ekranda kalır) */
+let HX0=W/2;
 function zoomAt(f,sx,sy){
   const wx=(sx-ox)/sc,wy=(sy-oy)/sc;
   Z=Math.max(1,Math.min(ZMAX,Z*f));sc=sc0*Z;
@@ -107,7 +109,7 @@ $('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
 $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
-$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=W/2;CY=H/2;cam();S.started=true;ui(true);};
+$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;ui(true);};
 const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
 if(!fsOk)$('fs').hidden=true;
 function fs(){
@@ -149,7 +151,8 @@ function resize(){
   C.width=Math.round(vw*dpr);C.height=Math.round(vh*dpr);
   const bh=$('bar').offsetHeight,ah=vh-bh-8;
   sc0=Math.min(vw/W,ah/H);VT=bh;vcx=vw/2;vcy=(bh+vh)/2;
-  FIT0={L:W/2-vcx/sc0,R:W/2+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};
+  {const m=(vw/sc0-W)/2;HX0=W/2-Math.max(0,Math.min(3.4*T-m,1.6*T,m));}
+  FIT0={L:HX0-vcx/sc0,R:HX0+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};
   FIT={L:FIT0.L-MX,R:FIT0.R+MX,T:FIT0.T-MY,B:FIT0.B+MY};
   cam();
 }
@@ -159,7 +162,7 @@ function cam(){
   const hw=vw/2/sc,hh=(vh-VT)/2/sc,fw=vw/2/sc0,fh=(vh-VT)/2/sc0;
   CX=Math.max(W/2-fw+hw-MX,Math.min(W/2+fw-hw+MX,CX));CY=Math.max(H/2-fh+hh-MY,Math.min(H/2+fh-hh+MY,CY));
   ox=vcx-CX*sc;oy=vcy-CY*sc;
-  $('zfit').disabled=Z<1.01&&Math.abs(CX-W/2)<1&&Math.abs(CY-H/2)<1;$('zin').disabled=Z>ZMAX-.01;$('zout').disabled=Z<1.01;
+  $('zfit').disabled=Z<1.01&&Math.abs(CX-HX0)<1&&Math.abs(CY-H/2)<1;$('zin').disabled=Z>ZMAX-.01;$('zout').disabled=Z<1.01;
 }
 const ro=new ResizeObserver(resize);ro.observe(document.body);ro.observe($('bar'));
 
