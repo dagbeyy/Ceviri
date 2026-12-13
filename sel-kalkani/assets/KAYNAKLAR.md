@@ -1,6 +1,6 @@
-# Görsellerin kaynakları
+# Görsellerin ve seslerin kaynakları
 
-Bu klasördeki bütün görseller CC0 (kamu malı) lisanslıdır. Her türlü projede serbestçe kullanılabilir, isim vermek gerekmez.
+Bu klasördeki bütün görseller ve sesler CC0 (kamu malı) lisanslıdır. Her türlü projede serbestçe kullanılabilir, isim vermek gerekmez.
 
 | Dosya | Kaynak | Ne yapıldı |
 |---|---|---|
@@ -15,5 +15,28 @@ Bu klasördeki bütün görseller CC0 (kamu malı) lisanslıdır. Her türlü pr
 | kaya_c.png | Poly Haven stone_01 (zuujis-cc0/polyhaven-models-nature-5) | Üstten render edildi |
 | kaya_volkan.png | Poly Haven rock_07 (zuujis-cc0/polyhaven-models-nature-5) | Üstten render edildi |
 | kaya_gri.png | Poly Haven moon_rock_03 (zuujis-cc0/polyhaven-models-nature-3) | Üstten render edildi |
+| ev_kirmizi.png, ev_turuncu.png, ev_gri.png, ev_kiremit.png | ambientCG RoofingTiles006, 011A, 013A, 014A çatı dokuları ve PaintedPlaster004, 006, 017, 018 sıva dokuları (zuujis-cc0/ambientcg-materials-roofing-tiles, zuujis-cc0/ambientcg-materials-painted-plaster) | Bu dokularla three.js'te basit bir ev modeli kurulup yukarıdan render edildi |
+| ev_yanik.png | Aynı ev modeli | Kömürleşmiş malzemeler ve çökmüş çatıyla render edildi |
 
-Asıllar: https://ambientcg.com ve https://polyhaven.com
+## Sesler (assets/ses)
+
+Hepsi OpenGameArt'tan, GitHub aynaları zuujis-cc0/opengameart-sound-effect ve zuujis-cc0/opengameart-music depolarında. Kırpıldı, tek kanala indirildi, döngüler dikişsiz olacak şekilde uçları karıştırıldı, MP3'e çevrildi.
+
+| Dosya | Asıl ses | Oyunda |
+|---|---|---|
+| lav.mp3 | general-household-sound-effects / boilingwater01.wav (yavaşlatıldı, tizleri kesildi) | Akan lavın fokurtusu |
+| ates.mp3 | some-sounds-0 / fire seamless.wav | Yanan çimenler ve evler |
+| su.mp3 | amb-rain-loop-2 / amb_rain2.ogg (bası kesildi) | Su püskürten taretler |
+| ruzgar.mp3 | air-whoosh / whoosh2_0.wav | Rüzgar, kasırga, fırtına |
+| buz.mp3 | 150-combat-sound-effects / Ice Spell Impact 1 | Buz atışı |
+| tas.mp3 | 150-combat-sound-effects / BreakGlass_01 | Magmanın taşlaşması, çığ |
+| bomba.mp3 | various-sound-effects-0 / dull_explosion.wav | Bomba düşüşü |
+| gurleme.mp3 | low-rumbling / low-rumbling-176033.mp3 | Dev lav seli, köye ulaşan lav |
+| tiss.mp3 | 25-sounds-from-avalanche-minigame / splash.ogg | Soğuyan magma, su balonu |
+| alev.mp3 | 150-combat-sound-effects / Fire Spell Impact 1 | Evin alev alması, taretin yanması |
+| evrim.mp3 | 150-combat-sound-effects / Healing Spell Impact 1 | Taret birleşmesi |
+| zafer.mp3 | level-complete-splash / levelcompletesplash_0.wav | Dalga bitti |
+| tik.mp3, kur.mp3 | 5-blip-ui-sound-effects / blipUI1, blipUI3 | Seçme, kurma, yükseltme |
+| muzik.mp3 | dark-forcesloop / dark_forces_loop_0.mp3 (opengameart-music-14) | Arka plan müziği |
+
+Asıllar: https://ambientcg.com, https://polyhaven.com ve https://opengameart.org
