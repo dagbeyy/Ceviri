@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Magma Kalkanı</title>
-<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Parlayan lav kanal boyunca akar, köşelerde sıçrar ve geçtiği kenarları kademeli olarak kurutup kömürleştirerek yakar. Oyuncu üstteki küçük kutulardan buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurup yükseltir ve her taretin vuracağı bölgeyi haritada kendisi seçer.">
+<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Parlayan lav, birleşip ayrılan küçük piksellerden oluşan bir sıvı gibi kanal boyunca akar, köşelerde sıçrar ve geçtiği kenarları kademeli olarak kurutup kömürleştirerek yakar. Oyuncu üstteki küçük kutulardan buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurup yükseltir ve her taretin vuracağı bölgeyi haritada kendisi seçer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -143,6 +143,16 @@ const ED={
   dalga:{hp:125,sp:.9,gold:12,hit:2,r:20},
   tsunami:{hp:950,sp:.55,gold:120,hit:8,r:30}
 };
+const G=4,GW=W/G,GH=H/G;
+const MC=document.createElement('canvas');MC.width=GW;MC.height=GH;const M=MC.getContext('2d');
+const MI=M.createImageData(GW,GH),MU=new Uint32Array(MI.data.buffer);
+const DN=new Float32Array(GW*GH),DF=new Float32Array(GW*GH),DS=new Float32Array(GW*GH),GN=new Float32Array(GW*GH).map(()=>Math.random()*40);
+const GC=document.createElement('canvas');GC.width=GW/4;GC.height=GH/4;const GG=GC.getContext('2d');
+const rgb=(r,g,b)=>((255<<24)|(b<<16)|(g<<8)|r)>>>0;
+const PAL=[rgb(96,22,8),rgb(194,50,24),rgb(255,104,30),rgb(255,160,42),rgb(255,226,110)];
+const PALC=[rgb(34,27,25),rgb(56,45,41),rgb(80,62,56),rgb(190,70,25),rgb(255,140,50)];
+const KER=[];for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){const w=Math.exp(-(x*x+y*y)/2.6)*.75;if(w>.05)KER.push(x,y,w);}
+const PN={damla:60,akinti:40,dev:90,dalga:140,tsunami:320};
 const EV={damla:[17,40],akinti:[13,40],dev:[21,48],dalga:[26,60],tsunami:[34,100]};
 function st(t){
   const d=TD[t.k],l=t.lv-1;
@@ -182,7 +192,9 @@ function circ(g,x,y,r){g.beginPath();g.arc(x,y,r,0,6.2832);g.fill();}
 function spawn(k,n,d,mul){
   const p=posAt(d),hp=ED[k].hp*Math.pow(1.11,n-1)*(mul||1);
   let ci=CORN.findIndex(c=>c.d>d);if(ci<0)ci=CORN.length;
-  S.enemies.push({k,n,d,x:p[0],y:p[1],hp,max:hp,slowT:0,slow:1,frzT:0,ci,dead:false});
+  const hl=EV[k][1],N=PN[k],ps=new Float32Array(N*4);
+  for(let j=0;j<N;j++){ps[j*4]=(Math.random()*2-1)*hl;ps[j*4+1]=Math.random()+Math.random()-1;ps[j*4+2]=Math.random()*6.28;ps[j*4+3]=.3+Math.random()*.7;}
+  S.enemies.push({k,n,d,x:p[0],y:p[1],hp,max:hp,slowT:0,slow:1,frzT:0,ci,dead:false,ps});
 }
 function hurt(e,a){
   if(e.dead)return;
@@ -266,6 +278,8 @@ function step(dt){
     e.slowT-=dt;e.frzT-=dt;
     const f=e.frzT>0?0:e.slowT>0?e.slow:1;
     e.d+=ED[e.k].sp*T*f*dt;
+    {const ps=e.ps,hl=EV[e.k][1],mv=ED[e.k].sp*T*f*dt*.7;
+     for(let j=0;j<ps.length;j+=4){ps[j]+=mv*ps[j+3];if(ps[j]>hl){ps[j]-=2*hl;ps[j+1]=Math.random()+Math.random()-1;}}}
     const p=posAt(e.d);e.x=p[0];e.y=p[1];
     if(e.ci<CORN.length&&e.d>=CORN[e.ci].d){splashAt(CORN[e.ci],EV[e.k][0],Math.round(EV[e.k][0]/4));e.ci++;}
     if((e.k==='dalga'||e.k==='tsunami')&&f&&Math.random()<dt*4){const i=Math.min(NS-1,Math.round(e.d/WS)),q=PP[i],s=Math.random()<.5?1:-1,w=EV[e.k][0];
@@ -463,32 +477,37 @@ function field(){
   WT.set(WW);
   for(let i=4;i<NS-4;i++){const m=Math.min(Math.max(WT[i-2],WT[i-4]),Math.max(WT[i+2],WT[i+4]));if(m>WW[i])WW[i]=m*.96;}
 }
+/* magma: küçük parçacıklar piksel ızgarasında birleşir */
 function drawWater(g,tm){
-  let i=0;
-  while(i<NS){
-    if(WW[i]<1.5){i++;continue;}
-    let j=i;while(j<NS&&WW[j]>=1.5)j++;
-    const a=i,b=j-1;i=j;
-    if(b-a<2)continue;
-    g.globalCompositeOperation='lighter';g.fillStyle='#ff5a1f2a';ribbon(g,a,b,1.55,tm);g.fill();g.fillStyle='#ff7a1f22';ribbon(g,a,b,1.25,tm);g.fill();g.globalCompositeOperation='source-over';
-    g.fillStyle='#7a1a08';ribbon(g,a,b,1,tm);g.fill();
-    g.strokeStyle='#2a0d05';g.lineWidth=2.5;g.stroke();
-    g.fillStyle='#e0451a';ribbon(g,a,b,.72,tm);g.fill();
-    g.fillStyle='#ff9a2a';ribbon(g,a,b,.42,tm);g.fill();
-    g.fillStyle='#ffe066';ribbon(g,a,b,.16,tm);g.fill();
-    sub(a,b,WC,(x,y)=>{g.fillStyle='#4a1a0c99';ribbon(g,x,y,1,tm);g.fill();});
-    g.lineCap='round';
-    g.strokeStyle='#3a0f06cc';g.lineWidth=5;g.setLineDash([5,26]);g.lineDashOffset=-tm*45;
-    for(const o of[.5,-.45]){g.beginPath();for(let k=a+3;k<=b-3;k++){if(WF[k])continue;const p=PP[k],w=WW[k]*o;g.lineTo(p[0]+p[2]*w,p[1]+p[3]*w);}g.stroke();}
-    g.strokeStyle='#fff2a0aa';g.lineWidth=1.5;g.setLineDash([12,20]);g.lineDashOffset=-tm*70;
-    g.beginPath();for(let k=a+3;k<=b-3;k++){if(WF[k])continue;const p=PP[k],w=WW[k]*.1;g.lineTo(p[0]+p[2]*w,p[1]+p[3]*w);}g.stroke();
-    g.setLineDash([]);g.lineCap='butt';
-    sub(a,b,WF,(x,y)=>{g.fillStyle='#2b2523';ribbon(g,x,y,1.05,tm);g.fill();g.strokeStyle='#121010';g.lineWidth=2;g.stroke();
-      g.strokeStyle='#ff6a1f';g.lineWidth=1.5;g.beginPath();for(let k=x+2;k<y;k+=4){const p=PP[k],w=WW[k]*.7;g.moveTo(p[0]+p[2]*w,p[1]+p[3]*w);g.lineTo(p[0]-p[2]*w*.3+p[3]*6,p[1]-p[3]*w*.3-p[2]*6);}g.stroke();});
-    for(let k=Math.max(a,b-6);k<=b;k++){if(WF[k])continue;const p=PP[k],w=WW[k];for(const s of[-.4,.35]){const ph=(tm*2+k*.37+s+5)%1;g.fillStyle='rgba(255,230,120,'+(1-ph).toFixed(2)+')';circ(g,p[0]+p[2]*w*s,p[1]+p[3]*w*s,1+ph*w*.18);}}
+  DN.fill(0);DF.fill(0);DS.fill(0);
+  for(const e of S.enemies){
+    const[wm,hl]=EV[e.k],r=Math.max(0,e.hp/e.max),hw=wm*(.55+.45*Math.sqrt(r)),ps=e.ps,fz=e.frzT>0,sl=e.slowT>0;
+    const n=Math.ceil(ps.length/4*(.35+.65*r));
+    for(let j=0;j<n;j++){
+      const u=ps[j*4],x=u/hl,sh=x>0?Math.pow(Math.max(0,1-x*x),.35):Math.pow(Math.max(0,1-x*x),.8);
+      const d=e.d+u;if(d<0||d>LEN)continue;
+      const p=PP[Math.min(NS-1,Math.round(d/WS))];
+      const v=Math.max(-1,Math.min(1,ps[j*4+1]+Math.sin(tm*(2+ps[j*4+3]*3)+ps[j*4+2])*.18))*hw*sh;
+      const gx=((p[0]+p[2]*v)/G)|0,gy=((p[1]+p[3]*v)/G)|0;
+      for(let k=0;k<KER.length;k+=3){
+        const xx=gx+KER[k],yy=gy+KER[k+1];if(xx<0||yy<0||xx>=GW||yy>=GH)continue;
+        const c=yy*GW+xx,w=KER[k+2];DN[c]+=w;if(fz)DF[c]+=w;else if(sl)DS[c]+=w;
+      }
+    }
   }
-  for(const c of CORN){const w=WW[c.i];if(w<5||WF[c.i])continue;g.fillStyle='#ffb03acc';
-    for(let k=0;k<6;k++){const a=Math.atan2(c.o[1],c.o[0])+(k-2.5)*.28,r=w*.85+Math.sin(tm*11+k*2)*3;circ(g,c.x+Math.cos(a)*r,c.y+Math.sin(a)*r,2+w*.08+Math.sin(tm*13+k)*1.2);}}
+  MU.fill(0);
+  for(let c=0;c<DN.length;c++){
+    const D=DN[c];if(D<.6)continue;
+    if(DF[c]>D*.5){const L=D;MU[c]=PALC[L<1.2?0:L<2.6?1:L<4.5?2:(GN[c]%1)<.5?3:4];continue;}
+    const L=D*(.93+.14*Math.sin(tm*4+GN[c]));
+    let lv=L<1.1?0:L<2.4?1:L<4?2:L<6?3:4;
+    if(DS[c]>D*.5)lv=Math.max(0,lv-1);
+    MU[c]=PAL[lv];
+  }
+  M.putImageData(MI,0,0);
+  GG.clearRect(0,0,GC.width,GC.height);GG.drawImage(MC,0,0,GC.width,GC.height);
+  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.6;g.drawImage(GC,-10,-10,W+20,H+20);g.restore();
+  g.imageSmoothingEnabled=false;g.drawImage(MC,0,0,W,H);g.imageSmoothingEnabled=true;
   for(const e of S.enemies){
     if(e.hp>=e.max||e.k==='damla'||e.k==='akinti')continue;
     const bw=EV[e.k][0]*1.6;
@@ -515,7 +534,7 @@ function draw(){
   field();
   drawMap(g,tm);
   if(S.sel){const r=st(S.sel).range;g.fillStyle='#ffffff1c';g.strokeStyle='#ffffffaa';g.lineWidth=2;g.beginPath();g.arc(S.sel.x,S.sel.y,r,0,6.28);g.fill();g.stroke();}
-  for(const w of S.wets){g.fillStyle='rgba(255,'+(90+w.life*80|0)+',30,'+Math.min(.9,w.life*.6)+')';circ(g,w.x,w.y,w.r*.8);}
+  for(const w of S.wets){g.fillStyle='rgba(255,'+(90+w.life*80|0)+',30,'+Math.min(.9,w.life*.6)+')';g.fillRect(w.x-w.r*.8,w.y-w.r*.8,w.r*1.6,w.r*1.6);}
   drawWater(g,tm);
   for(const t of S.towers)drawAim(g,t,t===S.sel);
   if(S.aiming&&S.hw){
@@ -537,7 +556,7 @@ function draw(){
   }
   for(const q of S.drops){
     g.fillStyle='#00000030';g.beginPath();g.ellipse(q.x,q.y,q.r*1.2,q.r*.5,0,0,6.28);g.fill();
-    g.fillStyle='#ff6a1f';circ(g,q.x,q.y-q.z,q.r);g.fillStyle='#ffe066';circ(g,q.x-q.r*.3,q.y-q.z-q.r*.3,q.r*.4);
+    g.fillStyle='#ff6a1f';g.fillRect(q.x-q.r,q.y-q.z-q.r,q.r*2,q.r*2);g.fillStyle='#ffe066';g.fillRect(q.x-q.r*.5,q.y-q.z-q.r*.5,q.r,q.r);
   }
   for(const p of S.parts){
     const a=Math.max(0,p.life/p.max);g.globalAlpha=a;
