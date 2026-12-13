@@ -4,81 +4,87 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sel Kalkanı</title>
-<meta name="claude:search" content="Sel Kalkanı, köyü su baskınından korumak için oynanan bir kule savunma (tower defense) oyunu. Oyuncu yol kenarına buz, ateş, rüzgar ve volkan taretleri kurar, yükseltir ve damla, akıntı, dalga ve tsunami gibi su düşmanlarını durdurur. Yeşil çayır, çamurlu sel kanalı ve sağda kırmızı çatılı köy evleri olan renkli, çizgi film tarzı bir harita.">
+<meta name="claude:search" content="Sel Kalkanı, köyü sel baskınından korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Su, kanal boyunca dalgalanıp köpüren akışkan bir sel olarak akar; oyuncu buz, alev püskürten ateş, rüzgar ve volkan taretleri kurup yükselterek onu durdurur. Yeşil çayır, çamurlu kanal ve sağda kırmızı çatılı köy evleri olan renkli, çizgi film tarzı bir harita.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0b2f4a;--panel:#123f60;--panel2:#0e3653;--ink:#eaf6ff;--mute:#a9c7dc;--fire:#ff7a2f;--ice:#9be7ff;--gold:#ffd34d}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-header{max-width:1240px;margin:0 auto;padding:18px 16px 8px;display:flex;flex-wrap:wrap;align-items:end;gap:6px 18px}
-h1{font:800 44px/1.05 "Baloo 2",Nunito,sans-serif;margin:0;color:#fff}
-header p{margin:0 0 4px;color:var(--mute);max-width:60ch}
-main{max-width:1240px;margin:0 auto;padding:8px 16px 24px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-.hud{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
-.stat{background:var(--panel);border-radius:12px;padding:6px 14px;display:flex;gap:8px;align-items:baseline}
-.stat b{font:800 24px/1.2 "Baloo 2",sans-serif}
-.stat span{color:var(--mute);font-size:14px}
-#lv b{color:#ff8a8a}#gd b{color:var(--gold)}
-.stage{position:relative;border-radius:16px;overflow:hidden;background:#3d8a3a;box-shadow:0 0 0 4px #1b5276,0 12px 40px #0008;aspect-ratio:16/10}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden}
+.app{height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 260px}
+.wrap{container-type:size;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#1a5f8e,#0b2f4a 75%);padding:8px;min-height:0}
+.board{position:relative;width:min(100cqw,160cqh);aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:#3d8a3a;box-shadow:0 0 0 3px #1b5276,0 12px 40px #0008;container-type:inline-size}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#0b2f4ae6;padding:6px 14px;border-radius:10px;font-weight:800;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.hud{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.stat{background:#0b2f4ad0;border-radius:10px;padding:3px 10px;display:flex;gap:6px;align-items:baseline}
+.stat b{font:800 clamp(15px,2.4cqw,24px)/1.2 "Baloo 2",sans-serif}
+.stat span{color:var(--mute);font-size:13px}
+#lv b{color:#ff8a8a}#gd b{color:var(--gold)}
+#toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#0b2f4ae6;padding:6px 14px;border-radius:10px;font-weight:800;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
-.ov{position:absolute;inset:0;display:grid;place-items:center;background:#0b2f4acc;padding:16px;text-align:center}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:#0b2f4acc;padding:16px;text-align:center;overflow:auto}
 .ov[hidden]{display:none}
-.ov div{max-width:460px}
-.ov h2{font:800 38px/1.05 "Baloo 2",sans-serif;margin:0 0 8px}
+.ov div{max-width:480px}
+.ov h2{font:800 clamp(28px,5cqw,44px)/1.05 "Baloo 2",sans-serif;margin:0 0 8px}
 .ov p{margin:0 0 14px;color:#d6ebf8}
-aside{display:flex;flex-direction:column;gap:12px}
+aside{background:var(--panel2);overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font:800 30px/1.05 "Baloo 2",Nunito,sans-serif;margin:0;color:#fff}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media(max-width:900px){aside{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cards{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:520px){aside{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:1fr 1fr}}
-.card{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:6px 6px 8px;color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:0;min-height:44px}
-.card canvas{width:56px;height:56px;cursor:pointer}
-.card strong{font-size:14px;line-height:1.2}
-.card small{color:var(--gold);font-weight:800;font-size:14px}
+.card{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:6px 4px 8px;color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-height:44px}
+.card canvas{width:52px;height:52px;cursor:pointer}
+.card strong{font-size:14px;line-height:1.2;text-align:center}
+.card small{color:var(--gold);font-weight:800;font-size:13px}
 .card.on{border-color:var(--gold);background:#1a5078}
 .card.poor{opacity:.5}
-.box{background:var(--panel2);border-radius:12px;padding:12px 14px}
-.box h3{margin:0 0 4px;font:800 20px/1.2 "Baloo 2",sans-serif}
+.box{background:var(--panel);border-radius:12px;padding:10px 12px}
+.box h3{margin:0 0 4px;font:800 19px/1.2 "Baloo 2",sans-serif}
 .box p{margin:0 0 8px;color:var(--mute);font-size:14px}
 .rows{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin-bottom:10px}
 .rows span{color:var(--mute)}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-button.b{font:800 16px/1 Nunito,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:0;cursor:pointer;background:#2a6d9c;color:#fff;flex:1 1 auto}
+button.b{font:800 15px/1 Nunito,sans-serif;min-height:44px;padding:0 14px;border-radius:12px;border:0;cursor:pointer;background:#2a6d9c;color:#fff;flex:1 1 auto}
+button.sm{flex:none;min-height:40px;font-size:14px}
 button.b:disabled{opacity:.45;cursor:default}
 button.go{background:var(--fire);color:#2a0d00}
 button.ice{background:var(--ice);color:#062a3a}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.tip{font-size:14px;color:var(--mute);margin:0}
+.tip{font-size:13px;color:var(--mute);margin:8px 0 0}
 kbd{background:#0b2f4a;border-radius:5px;padding:0 5px;font:700 13px Nunito}
+@media (max-aspect-ratio:5/4){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  aside{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-height:52dvh;align-content:start}
+  .top,.cards{grid-column:1/-1}
+  .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .card canvas{width:40px;height:40px}
+  .tip{display:none}
+  .wrap{place-items:start center}
+}
+@media (max-aspect-ratio:5/4) and (max-width:560px){aside{grid-template-columns:minmax(0,1fr)}.card strong{font-size:12px}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Sel Kalkanı</h1>
-  <p>Baraj patladı, su köye doğru akıyor. Kanal boyunca taretlerini kur, 20 dalga boyunca köyünü koru.</p>
-</header>
-<main>
-  <div class="hud">
-    <div class="stat" id="lv"><span>Köy sağlığı</span><b id="lives">20</b></div>
-    <div class="stat" id="gd"><span>Altın</span><b id="gold">0</b></div>
-    <div class="stat"><span>Dalga</span><b id="wave">0 / 20</b></div>
-    <div class="stat"><span>Rekor</span><b id="best">0</b></div>
-  </div>
-  <div class="stage">
+<div class="app">
+  <div class="wrap"><div class="board">
     <canvas id="c" width="960" height="600" aria-label="Oyun alanı"></canvas>
+    <div class="hud">
+      <div class="stat" id="lv"><span>Köy</span><b id="lives">20</b></div>
+      <div class="stat" id="gd"><span>Altın</span><b id="gold">0</b></div>
+      <div class="stat"><span>Dalga</span><b id="wave">0 / 20</b></div>
+      <div class="stat"><span>Rekor</span><b id="best">0</b></div>
+    </div>
     <div id="toast"></div>
     <div class="ov" id="ov">
       <div>
         <h2 id="ovT">Köyü sel basıyor!</h2>
-        <p id="ovP">Sağdaki taretlerden birini seç, çimenlere tıklayıp kur. Buz suyu yavaşlatır, ateş buharlaştırır, rüzgar geri iter, volkan alanı yakar. Buzla yavaşlayan suya ateş iki kat vurur.</p>
+        <p id="ovP">Baraj patladı, su kanal boyunca köye akıyor. Bir taret seç, çimenlere tıklayıp kur. Buz suyu yavaşlatır, ateş alev püskürtüp buharlaştırır, rüzgar geri üfler, volkan alanı yakar. Buzla yavaşlayan suya ateş iki kat vurur.</p>
         <button class="b go" id="ovB">Oyuna başla</button>
       </div>
     </div>
-  </div>
+  </div></div>
   <aside>
+    <div class="top"><h1>Sel Kalkanı</h1><button class="b sm" id="fs">Tam ekran</button></div>
     <div class="cards" id="cards"></div>
     <div class="box" id="info"></div>
     <div class="box">
@@ -87,10 +93,10 @@ kbd{background:#0b2f4a;border-radius:5px;padding:0 5px;font:700 13px Nunito}
         <button class="b" id="spd">Hız 1x</button>
         <button class="b" id="pause">Duraklat</button>
       </div>
-      <p class="tip" style="margin-top:10px">Kısayollar: <kbd>1</kbd>–<kbd>4</kbd> taret, <kbd>Boşluk</kbd> dalga, <kbd>U</kbd> yükselt, <kbd>S</kbd> sat, <kbd>Esc</kbd> iptal.</p>
+      <p class="tip">Kısayollar: <kbd>1</kbd>–<kbd>4</kbd> taret, <kbd>Boşluk</kbd> dalga, <kbd>U</kbd> yükselt, <kbd>S</kbd> sat, <kbd>F</kbd> tam ekran, <kbd>Esc</kbd> iptal.</p>
     </div>
   </aside>
-</main>
+</div>
 <script>
 {
 const C=document.getElementById('c'),X=C.getContext('2d');
@@ -109,6 +115,10 @@ function posAt(d){
   for(let i=0;i<SEG.length;i++){if(d<=SEG[i]){const a=WP[i],b=WP[i+1],f=d/SEG[i];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];}d-=SEG[i];}
   return WP[WP.length-1].slice();
 }
+/* su şeridi örnekleri */
+const WS=4,NS=Math.ceil(LEN/WS)+1,PP=[];
+for(let i=0;i<NS;i++){const d=i*WS,p=posAt(d),a=posAt(d-14),b=posAt(d+14),tx=b[0]-a[0],ty=b[1]-a[1],l=Math.hypot(tx,ty)||1;PP.push([p[0],p[1],-ty/l,tx/l]);}
+const WW=new Float32Array(NS),WF=new Uint8Array(NS),WC=new Uint8Array(NS);
 const BLOCK=new Set();
 for(let i=1;i<WPT.length;i++){
   let[x,y]=WPT[i-1];const[bx,by]=WPT[i];
@@ -129,7 +139,7 @@ for(let y=0;y<ROWS;y++)for(let x=0;x<15;x++){
 /* ---------- tanımlar ---------- */
 const TD={
   buz:{ad:'Buz Tareti',cost:60,range:2.3,rate:.9,dmg:5,desc:'Suyu yavaşlatır. 3. seviyede her üç atışta bir dondurur.'},
-  ates:{ad:'Ateş Tareti',cost:80,range:2.4,rate:.55,dmg:15,desc:'Suyu buharlaştırır. Yavaşlamış ya da donmuş suya 2 kat hasar.'},
+  ates:{ad:'Ateş Tareti',cost:80,range:2.2,rate:0,dmg:22,desc:'Alev püskürtür, önündeki bütün suyu buharlaştırır. Yavaşlamış ya da donmuş suya 2 kat hasar.'},
   ruzgar:{ad:'Rüzgar Tareti',cost:110,range:1.9,rate:2.6,dmg:3,desc:'Etrafındaki suyu kanal boyunca geri üfler.'},
   volkan:{ad:'Volkan',cost:160,range:3.3,rate:2.3,dmg:32,desc:'Lav topu fırlatır, düştüğü yerdeki tüm suya hasar verir.'}
 };
@@ -203,6 +213,28 @@ function startWave(){
   toast(S.wave%5===0?'Dalga '+S.wave+' – Tsunami geliyor!':'Dalga '+S.wave);
   ui(true);
 }
+function flame(t,dt){
+  const s=st(t);let tg=null;
+  for(const e of S.enemies)if(!e.dead&&Math.hypot(e.x-t.x,e.y-t.y)<=s.range&&(!tg||e.d>tg.d))tg=e;
+  t.on=!!tg;if(!tg)return;
+  let want=Math.atan2(tg.y-t.y,tg.x-t.x),da=want-t.a;
+  while(da>Math.PI)da-=6.2832;while(da<-Math.PI)da+=6.2832;
+  t.a+=Math.max(-dt*7,Math.min(dt*7,da));
+  for(const e of S.enemies){
+    if(e.dead)continue;
+    const dx=e.x-t.x,dy=e.y-t.y,dist=Math.hypot(dx,dy);
+    if(dist>s.range+ED[e.k].r)continue;
+    let a=Math.atan2(dy,dx)-t.a;while(a>Math.PI)a-=6.2832;while(a<-Math.PI)a+=6.2832;
+    if(Math.abs(a)>.42&&dist>26)continue;
+    const cold=e.frzT>0||e.slowT>0;
+    hurt(e,s.dmg*dt*(cold?2:1));
+    if(Math.random()<dt*(cold?14:7))part({t:'steam',x:e.x+(Math.random()-.5)*20,y:e.y-4,vx:(Math.random()-.5)*20,vy:-30-Math.random()*30,c:'#eef3f6',r:5+Math.random()*4,life:.8});
+    if(cold&&Math.random()<dt*.8)txt(e.x,e.y-24,'Buhar!','#ffffff');
+  }
+  const nx=t.x+Math.cos(t.a)*24,ny=t.y+Math.sin(t.a)*24;
+  for(let i=0;i<3;i++){const a=t.a+(Math.random()-.5)*.55,v=s.range*(2.4+Math.random()*1.2);
+    part({t:'flame',x:nx,y:ny,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:3+Math.random()*2,life:.28+Math.random()*.12});}
+}
 function step(dt){
   S.t+=dt;
   for(let i=S.spawns.length-1;i>=0;i--)if(S.spawns[i].t<=S.t){const s=S.spawns[i];spawn(s.k,s.n,0);S.spawns.splice(i,1);}
@@ -216,6 +248,7 @@ function step(dt){
   }
   for(const t of S.towers){
     t.cd-=dt;t.spin+=dt*(t.k==='ruzgar'?4:0);
+    if(t.k==='ates'){flame(t,dt);continue;}
     if(t.cd>0)continue;
     const s=st(t);let tg=null;const inR=[];
     for(const e of S.enemies){if(e.dead)continue;if(Math.hypot(e.x-t.x,e.y-t.y)<=s.range){inR.push(e);if(!tg||e.d>tg.d)tg=e;}}
@@ -267,7 +300,7 @@ function step(dt){
     }else{s.x+=dx/d*mv;s.y+=dy/d*mv;}
   }
   S.shots=S.shots.filter(s=>!s.done);
-  for(const p of S.parts){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t==='dot'){p.vx*=.92;p.vy*=.92;}}
+  for(const p of S.parts){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t==='dot'){p.vx*=.92;p.vy*=.92;}else if(p.t==='flame'){p.vx*=.95;p.vy=p.vy*.95-40*dt;}}
   S.parts=S.parts.filter(p=>p.life>0);
   S.enemies=S.enemies.filter(e=>!e.dead);
   S.shake=Math.max(0,S.shake-dt);
@@ -350,37 +383,66 @@ function drawTower(g,x,y,k,lv,a,spin,fl){
   g.restore();
   g.fillStyle='#ffd34d';for(let i=0;i<lv;i++)circ(g,x-8+i*8,y+26,3);
 }
-function drawEnemy(g,e){
-  const d=ED[e.k],r=d.r,w=Math.sin(e.w*8)*.07;
-  const p2=posAt(e.d+4),dx=p2[0]-e.x,dy=p2[1]-e.y,dl=Math.hypot(dx,dy)||1,lx=dx/dl*2.5,ly=dy/dl*2.5;
-  g.fillStyle='#0000002a';g.beginPath();g.ellipse(e.x,e.y+r*1.1,r,r*.35,0,0,6.28);g.fill();
-  g.save();g.translate(e.x,e.y);g.scale(1-w,1+w);
-  const gr=g.createLinearGradient(0,-r*1.4,0,r*1.2);gr.addColorStop(0,'#cfeeff');gr.addColorStop(.45,d.c);gr.addColorStop(1,'#0b2f6a');
-  g.fillStyle=gr;
-  if(e.k==='tsunami'||e.k==='dalga'){
-    g.beginPath();g.moveTo(-r*1.2,r*.9);g.quadraticCurveTo(-r*1.3,-r*.6,-r*.2,-r*1.1);g.quadraticCurveTo(r*1.1,-r*1.5,r*1.1,-r*.3);
-    g.quadraticCurveTo(r*.4,-r*.9,r*.3,-r*.1);g.quadraticCurveTo(r*1.2,r*.1,r*1.2,r*.9);g.closePath();g.fill();
-    g.fillStyle='#ffffff';for(let i=0;i<5;i++)circ(g,-r*.6+i*r*.38,-r*1.05+Math.sin(e.w*6+i)*2+(i>2?r*.2:0),r*.13);
-  }else{
-    g.beginPath();g.moveTo(0,-r*1.45);g.quadraticCurveTo(r*1.1,-r*.2,r,r*.25);g.arc(0,r*.25,r,0,Math.PI);g.quadraticCurveTo(-r*1.1,-r*.2,0,-r*1.45);g.fill();
-    g.fillStyle='#ffffff99';g.beginPath();g.ellipse(-r*.4,-r*.15,r*.16,r*.3,.3,0,6.28);g.fill();
+const EV={damla:[17,40],akinti:[13,40],dev:[21,48],dalga:[26,60],tsunami:[34,100]};
+const WT=new Float32Array(NS);
+function wid(i,tm){const w=WW[i];return w+Math.sin(i*.55-tm*7)*1.6*Math.min(1,w/12)+Math.sin(i*.21+tm*3)*1.1*Math.min(1,w/12);}
+function ribbon(g,a,b,k,tm){
+  g.beginPath();
+  for(let i=a;i<=b;i++){const p=PP[i],w=wid(i,tm)*k;g.lineTo(p[0]+p[2]*w,p[1]+p[3]*w);}
+  for(let i=b;i>=a;i--){const p=PP[i],w=wid(i,tm)*k;g.lineTo(p[0]-p[2]*w,p[1]-p[3]*w);}
+  g.closePath();
+}
+function sub(a,b,arr,fn){let i=a;while(i<=b){if(!arr[i]){i++;continue;}let j=i;while(j<=b&&arr[j])j++;fn(Math.max(a,i-1),Math.min(b,j));i=j;}}
+function drawWater(g){
+  WW.fill(0);WF.fill(0);WC.fill(0);
+  for(const e of S.enemies){
+    const[wm,hl]=EV[e.k],w=wm*(.5+.5*Math.sqrt(Math.max(0,e.hp/e.max)));
+    const i0=Math.max(0,Math.floor((e.d-hl)/WS)),i1=Math.min(NS-1,Math.ceil((e.d+hl)/WS));
+    for(let i=i0;i<=i1;i++){
+      const x=(i*WS-e.d)/hl;if(x<=-1||x>=1)continue;
+      const v=w*(x>0?Math.pow(1-x*x,.35):Math.pow(1-x*x,.8));
+      if(v>WW[i]){WW[i]=v;WF[i]=e.frzT>0?1:0;WC[i]=e.slowT>0?1:0;}
+    }
   }
-  const ey=e.k==='tsunami'||e.k==='dalga'?r*.25:r*.2,es=Math.max(3,r*.22);
-  g.fillStyle='#fff';circ(g,-r*.33,ey,es);circ(g,r*.33,ey,es);
-  g.fillStyle='#0b1d33';circ(g,-r*.33+lx,ey+ly,es*.55);circ(g,r*.33+lx,ey+ly,es*.55);
-  g.strokeStyle='#0b1d33';g.lineWidth=2;g.beginPath();g.moveTo(-r*.55,ey-es*1.5);g.lineTo(-r*.12,ey-es*.9);g.moveTo(r*.55,ey-es*1.5);g.lineTo(r*.12,ey-es*.9);g.stroke();
-  g.restore();
-  if(e.frzT>0){g.fillStyle='rgba(220,248,255,.6)';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.roundRect(e.x-r*1.2,e.y-r*1.5,r*2.4,r*2.7,5);g.fill();g.stroke();}
-  else if(e.slowT>0){g.fillStyle='#e6fbff';for(let i=0;i<3;i++){const q=e.w*2+i*2.09;circ(g,e.x+Math.cos(q)*r*1.2,e.y+Math.sin(q)*r*.6,2);}}
-  if(e.hp<e.max){const bw=r*2;g.fillStyle='#0b1d33';g.fillRect(e.x-bw/2,e.y-r*1.8,bw,5);g.fillStyle=e.hp/e.max>.4?'#7ef08a':'#ff8a5a';g.fillRect(e.x-bw/2,e.y-r*1.8,bw*Math.max(0,e.hp/e.max),5);}
+  WT.set(WW);
+  for(let i=4;i<NS-4;i++){const m=Math.min(Math.max(WT[i-2],WT[i-4]),Math.max(WT[i+2],WT[i+4]));if(m>WW[i])WW[i]=m*.96;}
+  const tm=performance.now()/1000;
+  let i=0;
+  while(i<NS){
+    if(WW[i]<1.5){i++;continue;}
+    let j=i;while(j<NS&&WW[j]>=1.5)j++;
+    const a=i,b=j-1;i=j;
+    if(b-a<2)continue;
+    g.fillStyle='#00000022';g.save();g.translate(0,4);ribbon(g,a,b,1,tm);g.fill();g.restore();
+    g.fillStyle='#1b5fae';ribbon(g,a,b,1,tm);g.fill();
+    g.strokeStyle='#cfeaff66';g.lineWidth=2;g.stroke();
+    g.fillStyle='#3d97e6';ribbon(g,a,b,.66,tm);g.fill();
+    g.fillStyle='#6cc0ff';ribbon(g,a,b,.3,tm);g.fill();
+    sub(a,b,WC,(x,y)=>{g.fillStyle='#d9f4ff66';ribbon(g,x,y,1,tm);g.fill();});
+    sub(a,b,WF,(x,y)=>{g.fillStyle='#dff8ffdd';ribbon(g,x,y,1.05,tm);g.fill();g.strokeStyle='#ffffff';g.lineWidth=2;g.stroke();
+      g.strokeStyle='#9fd8f0';g.lineWidth=1.5;g.beginPath();for(let k=x+2;k<y;k+=5){const p=PP[k],w=WW[k]*.7;g.moveTo(p[0]+p[2]*w,p[1]+p[3]*w);g.lineTo(p[0]-p[2]*w*.3+p[3]*6,p[1]-p[3]*w*.3-p[2]*6);}g.stroke();});
+    // akış çizgileri
+    g.strokeStyle='#e6f6ffaa';g.lineWidth=2;g.setLineDash([10,18]);g.lineDashOffset=-tm*90;
+    for(const o of[.42,-.38]){g.beginPath();for(let k=a+3;k<=b-3;k++){if(WF[k])continue;const p=PP[k],w=WW[k]*o;g.lineTo(p[0]+p[2]*w,p[1]+p[3]*w);}g.stroke();}
+    g.setLineDash([]);
+    // köpüklü ön
+    g.fillStyle='#ffffff';
+    for(let k=Math.max(a,b-9);k<=b;k++){if(WF[k])continue;const p=PP[k],w=WW[k];for(const s of[-.7,0,.7]){const r=1.5+w*.09+Math.sin(tm*9+k+s*3)*1;circ(g,p[0]+p[2]*w*s+p[3]*2,p[1]+p[3]*w*s-p[2]*2,Math.max(1,r));}}
+  }
+  for(const e of S.enemies){
+    if(e.hp>=e.max||e.k==='damla'||e.k==='akinti')continue;
+    const bw=EV[e.k][0]*1.6;
+    g.fillStyle='#0b1d33cc';g.fillRect(e.x-bw/2,e.y-EV[e.k][0]-12,bw,4);
+    g.fillStyle=e.hp/e.max>.4?'#7ef08a':'#ff8a5a';g.fillRect(e.x-bw/2,e.y-EV[e.k][0]-12,bw*Math.max(0,e.hp/e.max),4);
+  }
 }
 function draw(){
   const g=X;g.save();
   if(S.shake>0)g.translate((Math.random()-.5)*S.shake*24,(Math.random()-.5)*S.shake*24);
   drawMap(g);
   if(S.sel){g.fillStyle='#ffffff22';g.strokeStyle='#ffffffaa';g.lineWidth=2;g.beginPath();g.arc(S.sel.x,S.sel.y,st(S.sel).range,0,6.28);g.fill();g.stroke();}
-  for(const e of S.enemies)drawEnemy(g,e);
-  for(const t of S.towers)drawTower(g,t.x,t.y,t.k,t.lv,t.a,t.spin,t.fl);
+  drawWater(g);
+  for(const t of S.towers){drawTower(g,t.x,t.y,t.k,t.lv,t.a,t.spin,t.fl);if(t.k==='ates'&&t.on){g.fillStyle='#ffd34d';circ(g,t.x+Math.cos(t.a)*25,t.y+Math.sin(t.a)*25,5+Math.random()*2);}}
   if(S.build&&S.hover){
     const[hx,hy]=S.hover,ok=canBuild(hx,hy)&&S.gold>=TD[S.build].cost,cx=hx*T+T/2,cy=hy*T+T/2;
     g.fillStyle=ok?'#ffffff22':'#ff3b3b33';g.strokeStyle=ok?'#ffffffcc':'#ff6b6b';g.lineWidth=2;
@@ -396,6 +458,7 @@ function draw(){
     const a=Math.max(0,p.life/p.max);g.globalAlpha=a;
     if(p.t==='ring'){g.strokeStyle=p.c;g.lineWidth=4;g.beginPath();g.arc(p.x,p.y,p.r*(1-a*.6),0,6.28);g.stroke();}
     else if(p.t==='text'){g.fillStyle=p.c;g.font='800 18px Nunito, sans-serif';g.textAlign='center';g.strokeStyle='#0b2f4a';g.lineWidth=4;g.strokeText(p.s,p.x,p.y);g.fillText(p.s,p.x,p.y);}
+    else if(p.t==='flame'){const k=1-a;g.globalCompositeOperation=k>.75?'source-over':'lighter';g.globalAlpha=k>.75?(1-k)*2:Math.min(1,a*1.6);g.fillStyle=k<.25?'#fff2a0':k<.5?'#ffad2a':k<.75?'#ff5a1f':'#5d4f4a';circ(g,p.x,p.y,p.r*(1+k*2.6));g.globalCompositeOperation='source-over';}
     else if(p.t==='steam'){g.fillStyle=p.c;circ(g,p.x,p.y,p.r*(1.6-a*.6));}
     else{g.fillStyle=p.c;circ(g,p.x,p.y,p.r);}
   }
@@ -421,14 +484,14 @@ function ui(full){
   if(S.sel){
     const t=S.sel,s=st(t),d=TD[t.k],uc=upCost(t);
     info.innerHTML=`<h3>${d.ad} · Seviye ${t.lv}</h3><p>${d.desc}</p>
-    <div class="rows"><span>Hasar</span><b>${Math.round(s.dmg)}</b><span>Menzil</span><b>${(s.range/T).toFixed(1)} kare</b><span>Atış aralığı</span><b>${s.rate.toFixed(2)} sn</b></div>
+    <div class="rows"><span>Hasar</span><b>${Math.round(s.dmg)}${t.k==='ates'?' /sn':''}</b><span>Menzil</span><b>${(s.range/T).toFixed(1)} kare</b><span>${t.k==='ates'?'Alev':'Atış aralığı'}</span><b>${t.k==='ates'?'Sürekli, '+Math.round(s.dmg)+'/sn':s.rate.toFixed(2)+' sn'}</b></div>
     <div class="btns"><button class="b ice" id="up" ${!uc||S.gold<uc?'disabled':''}>${uc?'Yükselt · '+uc:'En üst seviye'}</button><button class="b" id="sell">Sat · ${sellVal(t)}</button></div>`;
     $('up').onclick=upgrade;$('sell').onclick=sell;
   }else if(S.build){
     const d=TD[S.build];
-    info.innerHTML=`<h3>${d.ad}</h3><p>${d.desc}</p><div class="rows"><span>Fiyat</span><b>${d.cost} altın</b><span>Hasar</span><b>${d.dmg}</b><span>Menzil</span><b>${d.range} kare</b></div><p>Kurmak için çimenlere tıkla. Vazgeçmek için <kbd>Esc</kbd> ya da sağ tık.</p>`;
+    info.innerHTML=`<h3>${d.ad}</h3><p>${d.desc}</p><div class="rows"><span>Fiyat</span><b>${d.cost} altın</b><span>Hasar</span><b>${d.dmg}${S.build==='ates'?' /sn':''}</b><span>Menzil</span><b>${d.range} kare</b></div><p>Kurmak için çimenlere tıkla. Vazgeçmek için <kbd>Esc</kbd> ya da sağ tık.</p>`;
   }else{
-    info.innerHTML=`<h3>Nasıl oynanır</h3><p>Yukarıdan bir taret seç ve kanalın yanındaki çimenlere kur. Kurduğun tarete tıklayarak yükseltebilir ya da satabilirsin.</p><p style="margin:0">Dev damla ölünce üç küçük damlaya bölünür. Her 5. dalgada bir tsunami gelir.</p>`;
+    info.innerHTML=`<h3>Nasıl oynanır</h3><p>Yukarıdan bir taret seç ve kanalın yanındaki çimenlere kur. Kurduğun tarete tıklayarak yükseltebilir ya da satabilirsin.</p><p style="margin:0">Büyük su kütleleri parçalanınca küçük akıntılara ayrılır. Her 5. dalgada bir tsunami gelir.</p>`;
   }
 }
 function upgrade(){const t=S.sel;if(!t)return;const c=upCost(t);if(!c||S.gold<c){toast(c?'Yeterli altın yok':'Zaten en üst seviye');return;}S.gold-=c;t.spent+=c;t.lv++;part({t:'ring',x:t.x,y:t.y,r:30,life:.4,c:'#ffd34d'});ui(true);}
@@ -456,6 +519,15 @@ C.addEventListener('pointerdown',e=>{
 });
 cards.addEventListener('click',e=>{const b=e.target.closest('.card');if(b)pick(b.dataset.k);});
 $('next').onclick=startWave;
+const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
+if(!fsOk)$('fs').hidden=true;
+function fs(){
+  const on=document.fullscreenElement||document.webkitFullscreenElement;
+  try{const r=on?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(r&&r.catch)r.catch(()=>toast('Tam ekran burada açılamadı'));}catch(e){toast('Tam ekran burada açılamadı');}
+}
+$('fs').onclick=fs;
+const fsl=()=>{$('fs').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'Küçült':'Tam ekran';};
+document.addEventListener('fullscreenchange',fsl);document.addEventListener('webkitfullscreenchange',fsl);
 $('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
 $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('ovB').onclick=()=>{if(S.over)reset();$('ov').hidden=true;S.started=true;ui(true);};
@@ -467,6 +539,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='Escape'){S.build=null;S.sel=null;ui(true);}
   else if(e.key==='u'||e.key==='U')upgrade();
   else if(e.key==='s'||e.key==='S')sell();
+  else if((e.key==='f'||e.key==='F')&&fsOk)fs();
   else if(e.key==='p'||e.key==='P'){S.paused=!S.paused;ui();}
 });
 
