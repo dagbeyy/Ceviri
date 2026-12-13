@@ -22,7 +22,7 @@ function ui(full){
   set('pause',S.paused?'Devam':'Duraklat');
   set('spd',S.speed+'x');
   {let c=0;for(const t of S.towers)c+=repCost(t);$('fix').hidden=!c;if(c)set('fix','Hepsini onar · '+c);}
-  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+Math.ceil(u.hp/u.max*10)).join('');
+  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+(u.wood?'w':'')+(u.kills||0)+Math.ceil(u.hp/u.max*10)).join('');
   if(!full&&cache.info===key)return;cache.info=key;
   const info=$('info');
   if(S.sel){
@@ -45,6 +45,8 @@ function ui(full){
   }else if(su.length){
     const by={};for(const u of su)by[u.k]=(by[u.k]||0)+1;
     info.innerHTML=`<h3>${su.length} asker seçili</h3><div class="units">${UKEYS.filter(k=>by[k]).map(k=>`<span>${by[k]} ${UD[k].ad}</span>`).join('')}</div>
+    ${su.length===1?`<p class="rank">${RANKS[su[0].rank||0][1]} · ${su[0].kills||0} canavar${(su[0].rank||0)<RANKS.length-1?' · terfiye '+(RANKS[(su[0].rank||0)+1][0]-(su[0].kills||0)):''}</p>`:su.some(u=>u.rank)?`<p class="rank">${su.filter(u=>u.rank).length} rütbeli asker</p>`:''}
+    ${su.some(u=>u.wood)?`<p class="wood">${su.length>1?su.filter(u=>u.wood).length+' asker ':''}Ormanda: %25 az hasar alır, canavarlardan gizlenir, ilk vuruşu pusu (2 kat)${su.some(u=>u.wood&&UD[u.k].ranged)?', okçu menzili +%30':''}.</p>`:''}
     <p>${su.every(u=>u.hold)?'Nöbette: yerinden ayrılmaz, menzile gireni vurur. ':''}Gideceği yere ya da saldıracağı canavara dokun.</p>
     <div class="btns"><button class="b ${su.every(u=>u.hold)?'go':''}" id="uhold">${su.every(u=>u.hold)?'Serbest bırak':'Sabit dur'}</button><button class="b" id="uall">Hepsini seç</button></div>`;
     $('uhold').onclick=holdSel;$('uall').onclick=()=>selectAll();

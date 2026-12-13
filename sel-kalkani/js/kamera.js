@@ -8,8 +8,8 @@ function zoomAt(f,sx,sy){
   Z=Math.max(1,Math.min(ZMAX,Z*f));sc=sc0*Z;
   CX=wx-(sx-vcx)/sc;CY=wy-(sy-vcy)/sc;cam();
 }
-function zoomBy(f){camAnim={z:Math.max(1,Math.min(ZMAX,Z*f)),sx:vcx,sy:vcy};}
-C.addEventListener('wheel',e=>{e.preventDefault();camAnim=null;camBusy=performance.now();
+function zoomBy(f){camGo=null;camAnim={z:Math.max(1,Math.min(ZMAX,Z*f)),sx:vcx,sy:vcy};}
+C.addEventListener('wheel',e=>{e.preventDefault();camAnim=null;camGo=null;camBusy=performance.now();
   const q=cpos(e);zoomAt(Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0018),q[0],q[1]);},{passive:false});
 C.addEventListener('pointermove',e=>{
   const w=world(e);S.hw=w;S.hover=[Math.floor(w[0]/T),Math.floor(w[1]/T)];
@@ -31,7 +31,7 @@ C.addEventListener('contextmenu',e=>{e.preventDefault();if(selU().length&&S.star
 C.addEventListener('pointerdown',e=>{
   if(e.button===2)return;
   try{C.setPointerCapture(e.pointerId);}catch(_){}
-  ptrs.set(e.pointerId,cpos(e));camAnim=null;
+  ptrs.set(e.pointerId,cpos(e));camAnim=null;camGo=null;
   if(ptrs.size===1){
     const q0=cpos(e);gest={x:q0[0],y:q0[1],cx:CX,cy:CY,moved:false};
     const w=world(e);
@@ -99,7 +99,7 @@ function tap(e){
     ui(true);
   }else clearSel();
 }
-$('zin').onclick=()=>zoomBy(1.5);$('zout').onclick=()=>zoomBy(1/1.5);$('zfit').onclick=()=>{camAnim={z:1,sx:vcx,sy:vcy,home:true};};
+$('zin').onclick=()=>zoomBy(1.5);$('zout').onclick=()=>zoomBy(1/1.5);$('zfit').onclick=()=>{camGo=null;camAnim={z:1,sx:vcx,sy:vcy,home:true};};
 chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)pick(b.dataset.k);});
 $('next').onclick=startWave;
 $('fix').onclick=repairAll;

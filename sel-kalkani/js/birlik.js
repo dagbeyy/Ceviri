@@ -23,7 +23,21 @@ const foes=()=>S.mons.length?S.enemies.concat(S.mons):S.enemies;
 const defOf=u=>u.mon?MD[u.k]:UD[u.k];
 const atkDur=u=>Math.min(ADUR[u.k],defOf(u).rate*.95);
 const isTower=o=>o&&o.cx!=null;
-const reachOf=(u,t)=>defOf(u).range*T+(isTower(t)?20:t.r)+u.r*.5;
+/* orman: askerlere siper (az hasar), okçulara yükseklik (uzun menzil), canavarları yavaşlatır.
+   Ormandaki asker canavarlardan gizlenir: canavar onu ancak çok yaklaşınca fark eder, ilk vuruş pusu olur (2 kat) */
+const inWood=(x,y)=>FOREST.has(Math.floor(x/T)+','+Math.floor(y/T));
+const rangeOf=u=>{const d=defOf(u);return d.range*(!u.mon&&d.ranged&&u.wood?1.3:1);};
+const reachOf=(u,t)=>rangeOf(u)*T+(isTower(t)?20:t.r)+u.r*.5;
+/* rütbeler: canavar öldürdükçe asker terfi eder, her rütbe can ve hasara +%15 */
+const RANKS=[[0,'Er'],[3,'Onbaşı'],[7,'Çavuş'],[12,'Yüzbaşı'],[20,'Komutan']];
+function promote(u){
+  u.kills=(u.kills||0)+1;let r=0;while(r<RANKS.length-1&&u.kills>=RANKS[r+1][0])r++;
+  if(r<=(u.rank||0))return;
+  const d=UD[u.k],m=1+.15*r,old=u.max;u.rank=r;u.max=d.hp*m;u.dmg=d.dmg*m;u.hp=Math.min(u.max,u.hp+(u.max-old)+u.max*.3);
+  txt(u.x,u.y-44,RANKS[r][1]+'!','#ffd34d');snd('evrim',.35,1.3,u.x);
+  for(let i=0;i<2;i++)part({t:'ring',x:u.x,y:u.y-10,r:18+i*12,life:.45+i*.15,c:'#ffd34d'});
+  ui(true);
+}
 
 function makeMons(n){
   const L=[],add=(k,c,g)=>{for(let i=0;i<c;i++)L.push([k,g]);};
@@ -43,6 +57,10 @@ function spawnMon(k,n){
   const d=MD[k],m=Math.pow(1.08,n-1);let x,y;const r=Math.random();
   if(r<.4){x=-T*.6;y=T+Math.random()*(H-2*T);if(Math.abs(y-LY)<T*2.2)y=y<LY?LY-T*2.6:LY+T*2.6;}
   else{x=T*1.5+Math.random()*W*.55;y=r<.7?-T*.7:H+T*.7;}
+  /* 3. dalgadan sonra bazıları haritanın ortasındaki ormanlardan çıkar (askerlerin yakınından değil) */
+  if(n>=3&&Math.random()<.3){const F=[...FOREST].map(f=>f.split(',').map(Number)).filter(([fx,fy])=>fx<VC*.6&&!S.units.some(u=>!u.dead&&Math.hypot(u.x-fx*T,u.y-fy*T)<T*4.5));
+    if(F.length){const f=F[Math.random()*F.length|0];x=f[0]*T+T/2;y=f[1]*T+T/2;
+      for(let i=0;i<14;i++)part({t:'flame',x:x+(Math.random()-.5)*30,y:y-Math.random()*20,vx:(Math.random()-.5)*50,vy:-30-Math.random()*40,r:1.4+Math.random()*1.4,life:.6});}}
   const hy=S.houses.length?S.houses[Math.random()*S.houses.length|0].y:EY;
   S.mons.push(newUnit(k,x,y,{mon:1,n,hp:d.hp*m,max:d.hp*m,dmg:d.dmg*Math.pow(1.04,n-1),st:'walk',slow:1,slowT:0,frzT:0,gy:hy,d:-1e4}));
   if(k==='golem')snd('hirlama',.5,.55,Math.max(0,x));
@@ -66,6 +84,8 @@ function buyUnit(k){
 /* hasar */
 function hurtUnit(u,a,src){
   if(u.dead)return;
+  if(!u.mon&&u.wood)a*=.75;
+  if(u.mon)u.aware=1;
   u.hp-=a;u.hit=.12;u.lastHit=S.t;
   /* saldırıya uğrayan asker (emirle yürümüyorsa) saldırgana döner */
   if(!u.mon&&!u.hold&&src&&src.mon&&!src.dead&&!u.order&&(!u.tg||u.tg.dead)){u.tg=src;u.forced=1;}
@@ -73,6 +93,7 @@ function hurtUnit(u,a,src){
   u.hp=0;u.dead=true;u.dt=0;u.st='dead';u.sel=false;
   if(u.mon){
     const d=MD[u.k];S.gold+=d.gold;txt(u.x,u.y-24,'+'+d.gold,'#ffd34d');
+    if(src&&!src.mon&&!src.dead&&UD[src.k])promote(src);
     for(let i=0;i<12;i++)part({t:'flame',x:u.x+(Math.random()-.5)*d.r*2,y:u.y-6-Math.random()*d.r,vx:(Math.random()-.5)*40,vy:-30-Math.random()*30,r:1.2+Math.random()*1.4,life:.6});
     for(let i=0;i<4;i++)part({t:'steam',x:u.x+(Math.random()-.5)*16,y:u.y-10,vx:(Math.random()-.5)*16,vy:-35,c:'#d8dde0',r:6,life:.9});
     snd('tiss',.3,u.k==='golem'?.6:1.1,u.x);
@@ -89,13 +110,15 @@ function damage(tg,a,src){
 /* vuruş anı: yakın dövüş hasar verir, uzaktan saldıranlar mermi atar */
 function strike(u){
   const d=defOf(u),tg=u.atg;if(!tg||tg.dead||(isTower(tg)&&tg.hp<=0))return;
+  let dm=u.dmg;
+  if(!u.mon&&u.wood&&tg.mon&&!tg.aware){dm*=2;tg.aware=1;txt(tg.x,tg.y-36,'Pusu!','#b9f27a');}
   if(d.ranged){
     const fire=!!u.mon;
-    S.bolts.push({fire,x:u.x+Math.cos(u.a)*12,y:u.y-14,tg,dmg:u.dmg,sp:fire?330:620,src:u,a:u.a});
+    S.bolts.push({fire,x:u.x+Math.cos(u.a)*12,y:u.y-14,tg,dmg:dm,sp:fire?330:620,src:u,a:u.a});
     snd(d.snd,fire?.32:.4,fire?1.2:1.1,u.x);return;
   }
-  if(d.splash){for(const m of S.mons)if(!m.dead&&Math.hypot(m.x-tg.x,m.y-tg.y)<d.splash*T)damage(m,u.dmg,u);}
-  else damage(tg,u.dmg,u);
+  if(d.splash){for(const m of S.mons)if(!m.dead&&Math.hypot(m.x-tg.x,m.y-tg.y)<d.splash*T)damage(m,m===tg?dm:u.dmg,u);}
+  else damage(tg,dm,u);
   snd(d.snd,u.k==='golem'?.5:.32,u.k==='cin'?1.4:u.k==='barbar'?.9:1,u.x);
 }
 /* ortak hareket/saldırı: hedef varsa menzile kadar yürü ve vur; yoksa (gx,gy) noktasına yürü */
@@ -106,11 +129,11 @@ function fight(u,dt,f,gx,gy){
     if(u.at>=ad)u.st='idle';return false;}
   u.cd-=dt*f;
   let tx,ty,reach;
-  if(u.tg){tx=u.tg.x;ty=u.tg.y;reach=d.range*T+(isTower(u.tg)?20:u.tg.r)+u.r*.5;}
+  if(u.tg){tx=u.tg.x;ty=u.tg.y;reach=reachOf(u,u.tg);}
   else{tx=gx;ty=gy;reach=3;}
   const dx=tx-u.x,dy=ty-u.y,dist=Math.hypot(dx,dy);
   if(dist>reach){
-    const s=Math.min(d.sp*T*f*dt,dist-reach*.85);
+    const s=Math.min(d.sp*T*f*dt*(u.mon&&u.wood?.65:1),dist-reach*.85);
     if(s>0){u.x+=dx/dist*s;u.y+=dy/dist*s;}
     u.a=Math.atan2(dy,dx);u.st=f>0?'walk':'idle';u.f+=dt*f*7.5*Math.min(1.4,d.sp/1.4);return false;}
   if(!u.tg){u.st='idle';return true;}
@@ -121,7 +144,7 @@ function fight(u,dt,f,gx,gy){
 function stepUnits(dt){
   for(const u of S.units){
     if(u.dead){u.dt+=dt;continue;}
-    const d=UD[u.k];u.hit=Math.max(0,u.hit-dt);
+    const d=UD[u.k];u.hit=Math.max(0,u.hit-dt);u.wood=inWood(u.x,u.y);
     /* lav yolunda duran asker yanar */
     const[pd,pi]=pathNear(u.x,u.y);
     if(pd<T*.55&&WW[pi]>3){hurtUnit(u,22*dt);if(Math.random()<dt*8)part({t:'fire',x:u.x+(Math.random()-.5)*14,y:u.y-4,vx:0,vy:-30,r:3,life:.5});if(u.dead)continue;}
@@ -131,7 +154,7 @@ function stepUnits(dt){
       /* sabit duran asker yerinden ayrılmaz: sadece menziline gireni vurur */
       const leash=u.hold?0:T*3.4;
       if(u.tg&&(u.tg.dead||(!u.forced&&(u.hold?Math.hypot(u.tg.x-u.x,u.tg.y-u.y)>reachOf(u,u.tg)+4:Math.hypot(u.tg.x-u.px,u.tg.y-u.py)>leash))))u.tg=null;
-      if(!u.tg){u.forced=0;let best=u.hold?1e9:d.ranged?d.range*T+T*.4:T*2.4;
+      if(!u.tg){u.forced=0;let best=u.hold?1e9:d.ranged?rangeOf(u)*T+T*.4:T*2.4;
         for(const m of S.mons)if(!m.dead){const q=Math.hypot(m.x-u.x,m.y-u.y);if(u.hold?q<=reachOf(u,m)&&q<best:q<best&&Math.hypot(m.x-u.px,m.y-u.py)<leash){best=q;u.tg=m;}}}}
     if(u.hold&&u.tg&&!u.forced&&u.st!=='atk'&&Math.hypot(u.tg.x-u.x,u.tg.y-u.y)>reachOf(u,u.tg)+4)u.tg=null;
     if(u.tg||u.st==='atk')fight(u,dt,1);
@@ -142,13 +165,14 @@ function stepUnits(dt){
 function stepMons(dt){
   for(const m of S.mons){
     if(m.dead){m.dt+=dt;continue;}
-    const d=MD[m.k];m.slowT-=dt;m.frzT-=dt;m.hit=Math.max(0,m.hit-dt);
+    const d=MD[m.k];m.slowT-=dt;m.frzT-=dt;m.hit=Math.max(0,m.hit-dt);m.wood=inWood(m.x,m.y);
     const f=m.frzT>0?0:m.slowT>0?m.slow:1;
     m.think-=dt;
     if(m.think<=0){m.think=.25+Math.random()*.15;
       if(m.tg&&(m.tg.dead||(isTower(m.tg)&&(m.tg.hp<=0||!S.towers.includes(m.tg)))))m.tg=null;
       let best=d.ranged?d.range*T+T*.5:T*2.2,tg=null;
-      for(const u of S.units)if(!u.dead){const q=Math.hypot(u.x-m.x,u.y-m.y);if(q<best){best=q;tg=u;}}
+      for(const u of S.units)if(!u.dead){const q=Math.hypot(u.x-m.x,u.y-m.y);if(q<best&&(!u.wood||q<T*1.25||u.lastHit>S.t-2)){best=q;tg=u;}}
+      if(tg)m.aware=1;
       if(!tg){let bt=d.ranged?d.range*T:T*1.4;for(const t of S.towers)if(t.hp>0){const q=Math.hypot(t.x-m.x,t.y-m.y);if(q<bt){bt=q;tg=t;}}}
       if(tg||m.st!=='atk')m.tg=tg;}
     if(m.tg||m.st==='atk')fight(m,dt,f);
@@ -219,6 +243,12 @@ function drawUnit(g,u,M){
   g.drawImage(sh,fr*F,(dir*4+row)*F,F,F,-D/2,-D*.618,D,D);
   if(u.hit>0){g.globalCompositeOperation='lighter';g.globalAlpha=al*u.hit*4;g.drawImage(sh,fr*F,(dir*4+row)*F,F,F,-D/2,-D*.618,D,D);g.globalCompositeOperation='source-over';}
   g.setTransform(M);g.globalAlpha=1;
+  if(!u.mon&&!u.dead){
+    if(u.wood){const x=u.x+D*.2,y=u.y+2;g.fillStyle='#9be36a';g.strokeStyle='#1d3a12';g.lineWidth=1;g.beginPath();g.moveTo(x-4,y+3);g.quadraticCurveTo(x-4,y-4,x+4,y-4);g.quadraticCurveTo(x+4,y+3,x-4,y+3);g.fill();g.stroke();}
+    if(u.rank){const x=u.x-Math.max(20,D*.34)/2-6,y=u.y-D*.5+3;g.lineCap='round';
+      for(const[c,lw]of[['#2a1c06',3.2],['#ffd34d',1.6]]){g.strokeStyle=c;g.lineWidth=lw;g.beginPath();for(let i=0;i<u.rank;i++){const yy=y-i*3.4;g.moveTo(x-3.5,yy-2.5);g.lineTo(x,yy);g.lineTo(x+3.5,yy-2.5);}g.stroke();}
+      g.lineCap='butt';}
+  }
   if(!u.dead&&u.hp<u.max){const w=Math.max(20,D*.34),y=u.y-D*.5;g.fillStyle='#1a0d08cc';g.fillRect(u.x-w/2,y,w,3.5);
     g.fillStyle=u.mon?'#ff8a3a':u.hp/u.max>.5?'#7ef08a':u.hp/u.max>.25?'#ffb03a':'#ff4a3a';g.fillRect(u.x-w/2,y,w*u.hp/u.max,3.5);}
 }

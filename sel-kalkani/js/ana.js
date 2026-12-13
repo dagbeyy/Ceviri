@@ -7,7 +7,7 @@ function loop(now){
     if(Math.abs(Math.log(camAnim.z/Z))<.004&&(!camAnim.home||Math.hypot(CX-W/2,CY-H/2)<1)){zoomAt(camAnim.z/Z,camAnim.sx,camAnim.sy);if(camAnim.home){CX=W/2;CY=H/2;cam();}camAnim=null;}}
   if(S.started&&!S.paused&&!S.over)for(let i=0;i<S.speed;i++){step(dt);if(S.over)break;}
   else if(!S.paused){S.t+=dt;stepAnimals(dt);}
-  draw();ui();auTick();
+  miniTick(dt);draw();ui();auTick();
   chips.children[2].icon();
   requestAnimationFrame(loop);
 }

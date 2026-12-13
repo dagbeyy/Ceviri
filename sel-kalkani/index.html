@@ -34,6 +34,8 @@
 </div>
 <div class="zoom" id="zoom"><button class="b" id="zin" title="Yakınlaştır (+)" aria-label="Yakınlaştır">+</button><button class="b" id="zout" title="Uzaklaştır (-)" aria-label="Uzaklaştır">&minus;</button><button class="b" id="zfit" title="Haritayı ortala (0)" aria-label="Haritayı ortala">&#x2922;</button></div>
 <div class="panel" id="info" hidden></div>
+<canvas id="mini" hidden aria-label="Küçük harita: dokununca kamera oraya gider"></canvas>
+<button class="b" id="alert" hidden></button>
 <div id="toast"></div>
 <div class="ov" id="ov">
   <div>
@@ -47,6 +49,9 @@
       <li>Lav köye ulaşırsa <b>evler alev alır</b> ve yanıp kömürleşir.</li>
       <li><b>Lav canavarları</b> ormandan çıkıp köye yürür, yolda askerlerine ve taretlerine saldırır. Üstteki asker kutularından <b>şövalye, okçu, barbar</b> çağır.</li>
       <li>Askere dokunup seç (çift dokunuş: o türün hepsi), sonra haritada gideceği yere ya da saldıracağı canavara dokun. <b>Basılı tutup sürükle</b> ya da <b>Shift + sürükle</b>: kutuyla seç. Seçili askerden sürükleyerek de yön verebilirsin. <b>Sabit dur</b> (H) ile askerler yerinden ayrılmadan nöbet tutar.</li>
+      <li><b>Orman</b> askerlerine siper olur: daha az hasar alırlar, canavarlar onları geç fark eder, ilk vuruş <b>pusu</b> olur (2 kat). Ormandaki okçu daha uzağa atar, canavarlar ormanda yavaşlar.</li>
+      <li>Canavar öldüren asker <b>terfi eder</b>: Onbaşı, Çavuş, Yüzbaşı, Komutan. Her rütbe daha güçlüdür.</li>
+      <li>Sağ alttaki <b>küçük haritaya</b> dokunarak oraya git. Köy tehlikedeyse üstte çıkan uyarıya dokun.</li>
       <li>Yan yana iki <b>3. seviye</b> taret <b>birleşip evrimleşir</b>: 10 farklı güçlü taret formu var.</li>
       <li>Haritayı <b>sürükleyerek</b> kaydır, fare tekerleği, iki parmak ya da sağdaki <b>+ / −</b> ile yakınlaştır. Çevrede kurtlar, ayılar ve kuşlar dolaşıyor.</li>
     </ul>
@@ -66,6 +71,7 @@
 <script src="js/sivi.js"></script>
 <script src="js/arayuz.js"></script>
 <script src="js/kamera.js"></script>
+<script src="js/mini.js"></script>
 <script src="js/ana.js"></script>
 </body>
 </html>
