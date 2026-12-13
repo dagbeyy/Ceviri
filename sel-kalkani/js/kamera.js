@@ -13,6 +13,8 @@ C.addEventListener('pointermove',e=>{
   const w=world(e);S.hw=w;S.hover=[Math.floor(w[0]/T),Math.floor(w[1]/T)];
   if(!ptrs.has(e.pointerId)||!gest)return;
   ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(gest.box){S.box[2]=w[0];S.box[3]=w[1];gest.moved=true;return;}
+  if(gest.ord){const dx=e.clientX-gest.x,dy=e.clientY-gest.y;if(Math.hypot(dx,dy)>8){gest.moved=true;S.ordLine=[gest.ord.x,gest.ord.y-6,w[0],w[1]];}return;}
   const r=C.getBoundingClientRect();
   if(gest.pinch&&ptrs.size>=2){
     const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
@@ -24,19 +26,37 @@ C.addEventListener('pointermove',e=>{
   }
 });
 C.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){S.hover=null;S.hw=null;}});
-C.addEventListener('contextmenu',e=>{e.preventDefault();clearSel();});
+C.addEventListener('contextmenu',e=>{e.preventDefault();if(selU().length&&S.started&&!S.over){orderAt(world(e));ui(true);}else clearSel();});
 C.addEventListener('pointerdown',e=>{
   if(e.button===2)return;
   try{C.setPointerCapture(e.pointerId);}catch(_){}
   ptrs.set(e.pointerId,[e.clientX,e.clientY]);camAnim=null;
-  if(ptrs.size===1)gest={x:e.clientX,y:e.clientY,cx:CX,cy:CY,moved:false};
-  else if(ptrs.size===2){const[a,b]=[...ptrs.values()],r=C.getBoundingClientRect(),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
+  if(ptrs.size===1){
+    gest={x:e.clientX,y:e.clientY,cx:CX,cy:CY,moved:false};
+    const w=world(e);
+    if(S.started&&!S.over){
+      /* seçili askerden sürüklemek: gideceği yeri çiz */
+      const u=unitAt(w,selU(),24);
+      if(u)gest.ord=u;
+      /* Shift + sürükle ya da basılı tutup sürükle: kutuyla seçim */
+      else if(e.shiftKey){gest.box=1;S.box=[w[0],w[1],w[0],w[1]];}
+      else{const g0=gest;setTimeout(()=>{if(gest===g0&&!g0.moved&&ptrs.size===1){g0.box=1;S.box=[w[0],w[1],w[0],w[1]];if(navigator.vibrate)navigator.vibrate(15);}},420);}
+    }
+  }
+  else if(ptrs.size===2){S.box=null;S.ordLine=null;const[a,b]=[...ptrs.values()],r=C.getBoundingClientRect(),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
     gest={pinch:true,moved:true,d0:Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1])),z0:Z,wx:(mx-ox)/sc,wy:(my-oy)/sc};}
 });
 const endPtr=e=>{
   if(!ptrs.has(e.pointerId))return;
   ptrs.delete(e.pointerId);C.style.cursor='';
   const g=gest;
+  if(g&&g.box&&S.box){const[a,b,c,d]=S.box,x0=Math.min(a,c),x1=Math.max(a,c),y0=Math.min(b,d),y1=Math.max(b,d);S.box=null;
+    if(e.type==='pointerup'){const L=S.units.filter(u=>!u.dead&&u.x>=x0-8&&u.x<=x1+8&&u.y-10>=y0-14&&u.y-10<=y1+14);
+      if(L.length){selectUnits(L,e.shiftKey);toast(L.length+' asker seçildi');}else if(x1-x0<12&&y1-y0<12)tap(e);}
+    ptrs.delete(e.pointerId);gest=null;C.style.cursor='';return;}
+  if(g&&g.ord&&g.moved&&S.ordLine){const w=world(e);S.ordLine=null;if(e.type==='pointerup'){orderAt(w);ui(true);}
+    ptrs.delete(e.pointerId);gest=null;C.style.cursor='';return;}
+  S.ordLine=null;
   if(ptrs.size===0)gest=null;
   else if(ptrs.size===1){const[p]=[...ptrs.values()];gest={x:p[0],y:p[1],cx:CX,cy:CY,moved:true};}
   if(e.type==='pointerup'&&g&&!g.moved&&ptrs.size===0)tap(e);
@@ -56,6 +76,16 @@ function tap(e){
     if(d>R){dx*=R/d;dy*=R/d;}
     t.aim=[t.x+dx,t.y+dy];S.aiming=null;toast('Hedef bölgesi ayarlandı');ui(true);return;
   }
+  /* askerler: dokun seç, çift dokun aynı türün hepsini seç; seçiliyken haritaya dokun: git ya da saldır */
+  const un=unitAt(w,S.units,22),now=performance.now();
+  if(un&&!S.build){
+    if(tap.last&&tap.last.k===un.k&&now-tap.last.t<350){tap.last=null;selectAll(un.k);return;}
+    tap.last={k:un.k,t:now};
+    if(e.shiftKey){un.sel=!un.sel;ui(true);return;}
+    if(un.sel&&selU().length===1){deselectUnits();return;}
+    selectUnits([un]);return;
+  }
+  if(selU().length&&!S.build&&S.started){orderAt(w);ui(true);return;}
   const tw=towerAt(x,y);
   if(tw){S.sel=tw;S.build=null;snd('tik',.35);ui(true);return;}
   if(S.build){
@@ -87,8 +117,10 @@ $('fs').onclick=fs;
 const fsl=()=>{$('fs').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'Küçült':'Tam ekran';};
 document.addEventListener('fullscreenchange',fsl);document.addEventListener('webkitfullscreenchange',fsl);
 addEventListener('keydown',e=>{
-  const i='1234'.indexOf(e.key);
+  const i='1234'.indexOf(e.key),j='567'.indexOf(e.key);
   if(i>=0)pick(KEYS[i]);
+  else if(j>=0&&e.key)buyUnit(UKEYS[j]);
+  else if(e.key==='q'||e.key==='Q')selectAll();
   else if(e.key===' '){e.preventDefault();startWave();}
   else if(e.key==='Escape')clearSel();
   else if(e.key==='u'||e.key==='U')upgrade();

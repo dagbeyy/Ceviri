@@ -3,17 +3,26 @@
 const chips=$('chips');
 chips.innerHTML=KEYS.map((k,i)=>`<button class="chip" data-k="${k}" title="${TD[k].ad}, ${TD[k].cost} altın (${i+1})" aria-label="${TD[k].ad}"><kbd>${i+1}</kbd><canvas width="76" height="76"></canvas><small>${TD[k].cost}</small></button>`).join('');
 for(const b of chips.children){const g=b.querySelector('canvas').getContext('2d');g.scale(1.45,1.45);b.icon=()=>{g.clearRect(0,0,60,60);drawTower(g,26,24,b.dataset.k,1,-.6,performance.now()/400,0);};b.icon();}
+const uchips=$('uchips');
+uchips.innerHTML=UKEYS.map((k,i)=>`<button class="chip" data-u="${k}" title="${UD[k].ad}, ${UD[k].cost} altın (${i+5})" aria-label="${UD[k].ad} çağır"><kbd>${i+5}</kbd><canvas width="88" height="88"></canvas><small>${UD[k].cost}</small></button>`).join('');
+for(const b of uchips.children){const k=b.dataset.u,g=b.querySelector('canvas').getContext('2d');
+  b.icon=()=>{if(!ok('b_'+k))return false;g.clearRect(0,0,88,88);g.drawImage(IMG['b_'+k],0,0,96,96,-4,0,96,96);return true;};
+  if(!b.icon())IMG['b_'+k].addEventListener('load',b.icon);}
+uchips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)buyUnit(b.dataset.u);});
 const cache={};
 function set(id,v){if(cache[id]!==v){cache[id]=v;$(id).textContent=v;}}
 function ui(full){
   set('lives',String(S.lives));set('gold',String(Math.floor(S.gold)));set('wave',S.wave+'/'+MAXW);
   for(const b of chips.children){b.classList.toggle('on',S.build===b.dataset.k);b.classList.toggle('poor',S.gold<TD[b.dataset.k].cost);}
+  const alive=S.units.filter(u=>!u.dead),su=alive.filter(u=>u.sel);
+  for(const b of uchips.children)b.classList.toggle('poor',S.gold<UD[b.dataset.u].cost||alive.length>=MAXU);
+  set('ucount',alive.length+'/'+MAXU);
   $('next').disabled=S.over||!S.started||S.wave>=MAXW;
-  set('next',S.active&&S.enemies.length?'Sonraki dalga +15':'Dalgayı başlat');
+  set('next',S.active&&(S.enemies.length||S.mons.length)?'Sonraki dalga +15':'Dalgayı başlat');
   set('pause',S.paused?'Devam':'Duraklat');
   set('spd',S.speed+'x');
   {let c=0;for(const t of S.towers)c+=repCost(t);$('fix').hidden=!c;if(c)set('fix','Hepsini onar · '+c);}
-  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'');
+  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|u'+su.map(u=>u.k[0]+Math.ceil(u.hp/u.max*10)).join('');
   if(!full&&cache.info===key)return;cache.info=key;
   const info=$('info');
   if(S.sel){
@@ -32,6 +41,13 @@ function ui(full){
   }else if(S.build){
     const d=TD[S.build];
     info.innerHTML=`<h3>${d.ad} · ${d.cost} altın</h3><p>${d.desc}</p><p style="margin:0">Kurmak için çimenlere dokun. Vazgeçmek için kutuya tekrar dokun ya da <kbd>Esc</kbd>.</p>`;
+    info.hidden=false;
+  }else if(su.length){
+    const by={};for(const u of su)by[u.k]=(by[u.k]||0)+1;
+    info.innerHTML=`<h3>${su.length} asker seçili</h3><div class="units">${UKEYS.filter(k=>by[k]).map(k=>`<span>${by[k]} ${UD[k].ad}</span>`).join('')}</div>
+    <p>${su.length===1?UD[su[0].k].desc+' ':''}Haritada gideceği yere dokun. Canavara dokunursan ona saldırır.</p>
+    <div class="btns"><button class="b" id="uall">Hepsini seç</button><button class="b" id="unone">Seçimi bırak</button></div>`;
+    $('uall').onclick=()=>selectAll();$('unone').onclick=deselectUnits;
     info.hidden=false;
   }else info.hidden=true;
 }
@@ -75,7 +91,7 @@ function merge(a,b){
   ui(true);
 }
 function aimMode(){if(!S.sel)return;S.merging=null;S.aiming=S.aiming?null:S.sel;if(S.aiming)toast('Vurulacak bölgeye dokun');ui(true);}
-function pick(k){S.build=S.build===k?null:k;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
-function clearSel(){S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
+function pick(k){S.build=S.build===k?null:k;S.sel=null;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
+function clearSel(){for(const u of S.units)u.sel=false;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
 
 function world(ev){const r=C.getBoundingClientRect();return[(ev.clientX-r.left-ox)/sc,(ev.clientY-r.top-oy)/sc];}

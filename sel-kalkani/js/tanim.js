@@ -69,11 +69,13 @@ const setBest=(m,v)=>{try{localStorage.setItem('magmaRekor'+m,v)}catch(e){}};
 try{pickMap=Math.min(MAPS.length-1,+localStorage.getItem('magmaHarita')||0)}catch(e){}
 function reset(){
   best=getBest(MAP);
-  S={gold:MAPS[MAP].gold,lives:20,wave:0,towers:[],enemies:[],shots:[],parts:[],drops:[],wets:[],spawns:[],t:0,speed:1,paused:false,
+  S={gold:MAPS[MAP].gold+60,units:[],mons:[],bolts:[],box:null,ordLine:null,lives:20,wave:0,towers:[],enemies:[],shots:[],parts:[],drops:[],wets:[],spawns:[],t:0,speed:1,paused:false,
      over:false,started:false,sel:null,build:null,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
   ER.fill(0);WET.fill(0);WW.fill(0);E.clearRect(0,0,W,H);
   S.houses=HOUSES.map(([x,y,c])=>({x:x*T,y:y*T,c,fire:0,burnt:0,lit:0}));
   animalGrid();makeAnimals();
+  /* başlangıçta köyü iki şövalye bekler */
+  for(let i=0;i<2;i++){const u=newUnit('sovalye',W-T*2.4,H/2+(i?20:-20));u.a=Math.PI;S.units.push(u);}
   ui(true);
 }
 
@@ -99,6 +101,7 @@ function spawn(k,n,d,mul){
   if(k==='tsunami'&&!d)snd('gurleme',.9,.8,0);
 }
 function hurt(e,a){
+  if(e.mon){hurtUnit(e,a);return;}
   if(e.dead)return;
   e.hp-=a;
   if(e.hp<=0){

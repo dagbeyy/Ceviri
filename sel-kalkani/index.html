@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Magma Kalkanı</title>
-<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Beş farklı haritada gerçekçi lav yılan gibi kıvrılan yollardan köye akar, virajlarda sıçrar ve kenarlardaki çimenleri yakar; yanan çimenler yakındaki taretlere zarar verir ve oyuncu onları altınla onarır. Oyuncu buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurar, yükseltir ve vuracakları bölgeyi seçer.">
+<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Beş farklı haritada gerçekçi lav yılan gibi kıvrılan yollardan köye akar, virajlarda sıçrar ve kenarlardaki çimenleri yakar; yanan çimenler yakındaki taretlere zarar verir ve oyuncu onları altınla onarır. Oyuncu buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurar, yükseltir ve vuracakları bölgeyi seçer. Ormandan çıkan lav canavarlarına (lav cini, lav golemi, ateş büyücüsü) karşı şövalye, okçu ve barbar askerleri strateji oyunu gibi seçip sürükleyerek yönetirsin.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/oyun.css">
@@ -14,9 +14,11 @@
 <div class="bar" id="bar">
   <h1>Magma Kalkanı</h1>
   <div class="chips" id="chips"></div>
+  <div class="chips uchips" id="uchips"></div>
   <div class="stats">
     <div class="stat" id="lv"><span>Köy</span><b id="lives">20</b></div>
     <div class="stat" id="gd"><span>Altın</span><b id="gold">0</b></div>
+    <div class="stat"><span>Asker</span><b id="ucount">0</b></div>
     <div class="stat"><span>Dalga</span><b id="wave">0/20</b></div>
   </div>
   <div class="ctl">
@@ -42,6 +44,8 @@
       <li>Buz magmayı soğutup yavaşlatır, su tareti su püskürtür, rüzgar geri üfler, buz bombası alanı dondurur. Yavaşlamış magmaya su 2 kat vurur.</li>
       <li>Yanan çimenler ve sıçrayan lav yakındaki taretlere zarar verir. Hasarlı taret yavaşlar, tamamen yanınca durur: altınla <b>onar</b>.</li>
       <li>Lav köye ulaşırsa <b>evler alev alır</b> ve yanıp kömürleşir.</li>
+      <li><b>Lav canavarları</b> ormandan çıkıp köye yürür, yolda askerlerine ve taretlerine saldırır. Üstteki asker kutularından <b>şövalye, okçu, barbar</b> çağır.</li>
+      <li>Askere dokunup seç (çift dokunuş: o türün hepsi), sonra haritada gideceği yere ya da saldıracağı canavara dokun. <b>Basılı tutup sürükle</b> ya da <b>Shift + sürükle</b>: kutuyla seç. Seçili askerden sürükleyerek de yön verebilirsin.</li>
       <li>Yan yana iki <b>3. seviye</b> taret <b>birleşip evrimleşir</b>: 10 farklı güçlü taret formu var.</li>
       <li>Haritayı <b>sürükleyerek</b> kaydır, fare tekerleği, iki parmak ya da sağdaki <b>+ / −</b> ile yakınlaştır. Çevrede kurtlar, ayılar ve kuşlar dolaşıyor.</li>
     </ul>
@@ -56,6 +60,7 @@
 <script src="js/kule.js"></script>
 <script src="js/ses.js"></script>
 <script src="js/cizim.js"></script>
+<script src="js/birlik.js"></script>
 <script src="js/sivi.js"></script>
 <script src="js/arayuz.js"></script>
 <script src="js/kamera.js"></script>

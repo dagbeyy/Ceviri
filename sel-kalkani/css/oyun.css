@@ -11,6 +11,11 @@ body{background:#4f9c42;color:var(--ink);font:15px/1.4 Nunito,system-ui,sans-ser
 .chip kbd{position:absolute;left:3px;top:1px;font:800 10px Nunito;color:#ffffff99}
 .chip.on{border-color:var(--gold);background:#1f6596;box-shadow:0 0 0 2px #ffd34d55}
 .chip.poor{opacity:.45}
+.uchips{padding-left:8px;border-left:2px solid #ffffff22}
+.uchips .chip{background:#3d5a2a}
+.uchips .chip canvas{width:44px;height:44px;margin-top:-10px}
+.panel .units{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.panel .units span{background:#ffffff14;border-radius:8px;padding:3px 8px;font:700 12px Nunito,sans-serif}
 .stats{display:flex;gap:6px;flex-wrap:wrap}
 .stat{background:#ffffff12;border-radius:9px;padding:2px 9px;display:flex;gap:5px;align-items:baseline}
 .stat b{font:800 20px/1.25 "Baloo 2",sans-serif}
@@ -53,4 +58,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .ov p{margin:0 0 10px;color:#d6ebf8;font-size:16px}
 .ov ul{text-align:left;margin:0 auto 16px;padding-left:20px;color:#d6ebf8;max-width:440px}
 .ov .b{font-size:17px;padding:0 26px}
+@media(max-width:1560px){h1{display:none}}
 @media(max-width:640px){h1{display:none}.stat b{font-size:17px}.stat span{display:none}.chip{width:46px;height:48px}.chip canvas{width:32px;height:32px}}
+/* yatay telefon: üst çubuk tek-iki satıra sığsın */
+@media(max-height:500px){.bar{gap:4px 6px;padding:4px 6px}.chips{gap:4px}.chip{width:40px;height:40px;border-radius:8px}.chip canvas{width:28px;height:28px;margin-top:-6px}.uchips{padding-left:5px}.uchips .chip canvas{width:34px;height:34px;margin-top:-8px}.chip small{font-size:10px}.chip kbd{display:none}
+.stat{padding:1px 6px}.stat span{display:none}.stat b{font-size:16px}button.b{min-height:36px;padding:0 9px;font-size:13px}button.ic{width:36px}}

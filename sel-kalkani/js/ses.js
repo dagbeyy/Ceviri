@@ -8,7 +8,7 @@ for(const n of['ev_kirmizi','ev_turuncu','ev_gri','ev_kiremit','ev_yanik','agac_
 /* ses: CC0 efektler ve müzik (kaynaklar: assets/KAYNAKLAR.md) */
 const AU={ctx:null,buf:{},last:{},n:{},loops:{},sfx:true,mus:true};
 try{AU.sfx=localStorage.getItem('magmaSes')!=='0';AU.mus=localStorage.getItem('magmaMuzik')!=='0';}catch(e){}
-const SFX=['karga','uluma','hirlama','kartal','lav','ates','su','ruzgar','buz','tas','bomba','gurleme','tiss','alev','evrim','zafer','tik','kur','muzik'];
+const SFX=['karga','uluma','hirlama','kartal','lav','ates','su','ruzgar','buz','tas','bomba','gurleme','tiss','alev','evrim','zafer','tik','kur','kilic','balta','ok','yumruk','atestopu','para','adim','muzik'];
 function auInit(){
   if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -20,7 +20,7 @@ function auInit(){
       gn.gain.value=0;s.connect(gn);gn.connect(n==='muzik'?AU.mg:AU.fx);s.start(0,.03);AU.loops[n]=gn;}}).catch(()=>{});
 }
 /* tek seferlik ses: aynı sesin üst üste binmesi sınırlanır, sağ-sol konuma göre çalınır */
-const GAP={buz:.07,tiss:.06,tas:.08,bomba:.08,ruzgar:.12,kur:.05,tik:.04};
+const GAP={kilic:.05,balta:.06,ok:.05,yumruk:.08,atestopu:.1,adim:.15,buz:.07,tiss:.06,tas:.08,bomba:.08,ruzgar:.12,kur:.05,tik:.04};
 function snd(n,v,rate,x){
   const c=AU.ctx;if(!c||!AU.sfx||!AU.buf[n])return;
   const t=c.currentTime;if(t-(AU.last[n]||-9)<(GAP[n]||.1)||(AU.n[n]||0)>=4)return;AU.last[n]=t;

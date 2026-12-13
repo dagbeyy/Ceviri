@@ -73,7 +73,7 @@ function viewBG(g,CHS){
 function blitV(g,c){g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(c,0,0);g.restore();}
 function chunksFor(){
   chFrame++;
-  const key=[dpr,sc0,MAP,Object.keys(IMG).filter(ok).length].join();
+  const key=[dpr,sc0,MAP,Object.keys(IMG).filter(n=>!n.startsWith('b_')&&ok(n)).length].join();
   if(key!==chKey){CH.clear();chKey=key;}
   const busy=performance.now()-camBusy<300;
   let lv=chunkLevel();

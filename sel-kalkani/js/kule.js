@@ -1,18 +1,18 @@
 /* Taret davranışları, evrim ve birleştirme */
 /* yavaşlatma: dev lav seli (tsunami) daha az etkilenir */
 function chill(e,v,dur){const boss=e.k==='tsunami';v=boss?Math.max(v,.7):v;e.slow=e.slowT>0?Math.min(e.slow,v):v;e.slowT=Math.max(e.slowT,dur);}
-function shove(e,d){const m=e.k==='tsunami'?.25:e.k==='dalga'?.5:e.k==='dev'?.65:1;e.d=Math.max(0,e.d-d*m);e.ci=CORN.findIndex(c=>c.d>e.d);if(e.ci<0)e.ci=CORN.length;}
+function shove(e,d){if(e.mon){e.x=Math.max(-T,e.x-d*.45);return;}const m=e.k==='tsunami'?.25:e.k==='dalga'?.5:e.k==='dev'?.65:1;e.d=Math.max(0,e.d-d*m);e.ci=CORN.findIndex(c=>c.d>e.d);if(e.ci<0)e.ci=CORN.length;}
 /* tipi: menzildeki her şeyi sürekli yavaşlatır ve soğutur */
 function aura(t,dt){
   const s=st(t);t.on=false;
-  for(const e of S.enemies){if(e.dead||!inZone(t,e,s.range))continue;t.on=true;chill(e,s.slow,.35);hurt(e,s.dmg*dt);}
+  for(const e of foes()){if(e.dead||!inZone(t,e,s.range))continue;t.on=true;chill(e,s.slow,.35);hurt(e,s.dmg*dt);}
   const n=dt*(t.on?40:8);
   for(let i=0;i<n||Math.random()<n-i;i++){const a=Math.random()*6.28,r=Math.sqrt(Math.random())*s.range;
     part({x:t.x+Math.cos(a)*r,y:t.y+Math.sin(a)*r,vx:-Math.sin(a)*70,vy:Math.cos(a)*70,c:Math.random()<.5?'#ffffff':'#cfefff',r:1.5+Math.random()*1.5,life:.6});break;}
 }
 function step(dt){
   S.t+=dt;
-  for(let i=S.spawns.length-1;i>=0;i--)if(S.spawns[i].t<=S.t){const s=S.spawns[i];spawn(s.k,s.n,0);S.spawns.splice(i,1);}
+  for(let i=S.spawns.length-1;i>=0;i--)if(S.spawns[i].t<=S.t){const s=S.spawns[i];if(MD[s.k])spawnMon(s.k,s.n);else spawn(s.k,s.n,0);S.spawns.splice(i,1);}
   for(const e of S.enemies){
     if(e.dead)continue;
     e.slowT-=dt;e.frzT-=dt;
@@ -48,7 +48,7 @@ function step(dt){
     t.a=Math.atan2(tg.y-t.y,tg.x-t.x);t.cd=s.rate/ef;t.fl=.12;
     if(b==='pulse'){
       t.spin+=3;snd('ruzgar',TD[t.k].ev?.5:.35,TD[t.k].ev?.8:1,t.x);
-      for(const e of S.enemies){if(e.dead||Math.hypot(e.x-t.x,e.y-t.y)>s.range+ED[e.k].r*.5)continue;
+      for(const e of foes()){if(e.dead||Math.hypot(e.x-t.x,e.y-t.y)>s.range+ED[e.k].r*.5)continue;
         const cold=e.frzT>0||e.slowT>0;shove(e,s.push);hurt(e,s.dmg*(cold?s.cold:1));}
       const wet=s.cold>1;
       part({t:'ring',x:t.x,y:t.y,r:s.range,life:.45,c:wet?'#8fd0ff':'#e9fff4'});
@@ -73,7 +73,7 @@ function step(dt){
       if(Math.random()<.6)part({x:s.x,y:s.y,c:'#d9f6ff',r:3,life:.3,vy:-10});
       if(p>=1){
         s.done=true;
-        for(const e of S.enemies)if(!e.dead&&Math.hypot(e.x-s.tx,e.y-s.ty)<=s.sp){
+        for(const e of foes())if(!e.dead&&Math.hypot(e.x-s.tx,e.y-s.ty)<=s.sp){
           const cold=e.frzT>0||e.slowT>0;hurt(e,s.dmg*(cold?s.cold:1));
           if(s.slow&&e.k!=='tsunami')chill(e,s.slow,1.4);
           if(s.frz){e.frzT=Math.max(e.frzT,e.k==='tsunami'?.35:s.frz);}
@@ -118,9 +118,10 @@ function step(dt){
   S.enemies=S.enemies.filter(e=>!e.dead);
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
+  stepUnits(dt);stepMons(dt);
   burnTowers(dt);burnHouses(dt);stepAnimals(dt);
   if(S.lives<=0){S.lives=0;end(false);return;}
-  if(S.active&&!S.spawns.length&&!S.enemies.length){
+  if(S.active&&!S.spawns.length&&!S.enemies.length&&!S.mons.length){
     S.active=false;const b=20+S.wave*3;S.gold+=b;
     if(S.wave>best){best=S.wave;setBest(MAP,best);}
     if(S.wave>=MAXW){end(true);return;}

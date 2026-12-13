@@ -52,5 +52,18 @@ Hepsi OpenGameArt'tan, GitHub aynaları zuujis-cc0/opengameart-sound-effect ve z
 | hirlama.mp3 | dog-growl / dog-growl.ogg (kalınlaştırıldı) | Kaçan ayı |
 | kartal.mp3 | various-sound-effects-0 / snd_birdscream.wav | Kartal çığlığı |
 | muzik.mp3 | dark-forcesloop / dark_forces_loop_0.mp3 (opengameart-music-14) | Arka plan müziği |
+| kilic.mp3 | Kenney Impact Sounds / impact_metal_light_001 | Kılıç vuruşu, cin bıçağı |
+| yumruk.mp3 | Kenney Impact Sounds / impact_punch_heavy_000 | Golem yumruğu |
+| balta.mp3, ok.mp3, para.mp3, adim.mp3 | Kenney RPG Audio / chop, draw_knife_1, handle_coins, footstep_grass (Impact Sounds) | Balta, arbalet, asker çağırma, emir |
+| atestopu.mp3 | 150-combat-sound-effects / Fire Spell Impact 1 | Ateş büyücüsünün ateş topu |
+
+## Askerler ve lav canavarları (CC0)
+
+`birlik/*.png`: **KayKit Adventurers Character Pack 1.0** (Kay Lousberg, www.kaylousberg.com, CC0),
+https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 . Şövalye (Knight), Okçu (Rogue_Hooded),
+Barbar (Barbarian); lav cini (Rogue), lav golemi (Barbarian) ve ateş büyücüsü (Mage) aynı modellere bazalt/lav çatlağı
+dokusu giydirilerek yapıldı. Modellerin kendi animasyonlarından (Idle, Walking_A, saldırı, Death_A) 5 yön × 8 kare render edildi.
+
+Kenney ses paketleri (CC0): https://kenney.nl , GitHub kopyaları Boyquotes/kenney-rpg-audio-for-godot ve Boyquotes/kenney-impact-sounds-for-godot.
 
 Asıllar: https://ambientcg.com, https://polyhaven.com ve https://opengameart.org

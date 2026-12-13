@@ -93,7 +93,7 @@ function flame(t,dt){
   let da=Math.atan2(tg.y-t.y,tg.x-t.x)-t.a;
   while(da>Math.PI)da-=6.2832;while(da<-Math.PI)da+=6.2832;
   t.a+=Math.max(-dt*7,Math.min(dt*7,da));
-  for(const e of S.enemies){
+  for(const e of foes()){
     if(e.dead)continue;
     const dx=e.x-t.x,dy=e.y-t.y,dist=Math.hypot(dx,dy);
     if(dist>s.range+ED[e.k].r)continue;
