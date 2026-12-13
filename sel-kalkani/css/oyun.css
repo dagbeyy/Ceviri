@@ -2,6 +2,8 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:#4f9c42;color:var(--ink);font:15px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden}
+#app.rot{transform-origin:0 0;transform:translateX(var(--rw)) rotate(90deg)}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 .bar{position:fixed;left:0;right:0;top:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 8px;background:linear-gradient(#0b2f4af0,#0b2f4ad0);box-shadow:0 2px 12px #0006;z-index:2}
 .chips{display:flex;gap:6px}
@@ -32,6 +34,21 @@ button.aim{background:#ffd34d;color:#2a2000}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .panel{position:fixed;left:10px;bottom:10px;width:min(330px,calc(100% - 20px));background:var(--panel);border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px #0007;z-index:2}
 .panel[hidden]{display:none}
+.panel .x{position:absolute;right:6px;top:6px;width:30px;height:30px;border:0;border-radius:8px;background:#ffffff18;color:#fff;font:800 18px/1 Nunito,sans-serif;cursor:pointer}
+.panel h3{padding-right:32px}
+/* küçük ekranda panel: dar, kısa yazı, küçük düğmeler */
+
+#app.cmp .panel{width:min(250px,calc(100% - 20px));padding:7px 9px;left:6px;bottom:6px;border-radius:11px}
+#app.cmp .panel h3{font-size:14px}
+#app.cmp .panel p{font-size:11.5px;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#app.cmp .panel .evo{display:none}
+#app.cmp .rows{font-size:11.5px;margin-bottom:5px}
+#app.cmp .panel .units{margin:3px 0}
+#app.cmp .panel .units span{font-size:11px;padding:1px 6px}
+#app.cmp .panel button.b{min-height:32px;font-size:12px;padding:0 8px}
+#app.cmp .btns{gap:4px}
+#app.cmp .panel .x{width:26px;height:26px;font-size:16px}
+
 .panel h3{margin:0 0 2px;font:800 18px/1.2 "Baloo 2",sans-serif}
 .panel p{margin:0 0 6px;color:var(--mute);font-size:13px}
 .rows{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:1px 8px;font-size:13px;margin-bottom:8px}
@@ -61,5 +78,23 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media(max-width:1560px){h1{display:none}}
 @media(max-width:640px){h1{display:none}.stat b{font-size:17px}.stat span{display:none}.chip{width:46px;height:48px}.chip canvas{width:32px;height:32px}}
 /* yatay telefon: üst çubuk tek-iki satıra sığsın */
-@media(max-height:500px){.bar{gap:4px 6px;padding:4px 6px}.chips{gap:4px}.chip{width:40px;height:40px;border-radius:8px}.chip canvas{width:28px;height:28px;margin-top:-6px}.uchips{padding-left:5px}.uchips .chip canvas{width:34px;height:34px;margin-top:-8px}.chip small{font-size:10px}.chip kbd{display:none}
-.stat{padding:1px 6px}.stat span{display:none}.stat b{font-size:16px}button.b{min-height:36px;padding:0 9px;font-size:13px}button.ic{width:36px}}
+
+#app.cmp .bar{gap:4px 6px;padding:4px 6px}
+#app.cmp .chips{gap:4px}
+#app.cmp .chip{width:40px;height:40px;border-radius:8px}
+#app.cmp .chip canvas{width:28px;height:28px;margin-top:-6px}
+#app.cmp .uchips{padding-left:5px}
+#app.cmp .uchips .chip canvas{width:34px;height:34px;margin-top:-8px}
+#app.cmp .chip small{font-size:10px}
+#app.cmp .chip kbd{display:none}
+#app.cmp .stat{padding:1px 6px}
+#app.cmp .stat span{display:none}
+#app.cmp .stat b{font-size:16px}
+#app.cmp button.b{min-height:36px;padding:0 9px;font-size:13px}
+#app.cmp button.ic{width:36px}
+
+
+#app.cmp .panel h3{font-size:13px}
+#app.cmp .ov{padding:8px}#app.cmp .ov h2{font-size:26px;margin-bottom:4px}#app.cmp .ov p{font-size:12px;margin-bottom:6px}
+#app.cmp .ov ul{font-size:11.5px;max-width:620px;columns:2;column-gap:18px;margin-bottom:8px}#app.cmp .ov li{break-inside:avoid;margin-bottom:2px}
+#app.cmp .maps{gap:6px;grid-template-columns:repeat(5,1fr);max-width:540px;margin:0 auto 8px}#app.cmp .ov ul{max-width:none}#app.cmp .map{padding:4px}#app.cmp .map b{font-size:11px}#app.cmp .map small{display:none}

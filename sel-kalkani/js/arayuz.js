@@ -22,7 +22,7 @@ function ui(full){
   set('pause',S.paused?'Devam':'Duraklat');
   set('spd',S.speed+'x');
   {let c=0;for(const t of S.towers)c+=repCost(t);$('fix').hidden=!c;if(c)set('fix','Hepsini onar · '+c);}
-  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|u'+su.map(u=>u.k[0]+Math.ceil(u.hp/u.max*10)).join('');
+  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+Math.ceil(u.hp/u.max*10)).join('');
   if(!full&&cache.info===key)return;cache.info=key;
   const info=$('info');
   if(S.sel){
@@ -37,20 +37,21 @@ function ui(full){
     ${t.hp<100?`<div class="btns" style="margin-top:6px"><button class="b go" id="rep" ${S.gold<repCost(t)?'disabled':''}>Onar · ${repCost(t)}</button></div>`:''}`;
     if($('up'))$('up').onclick=upgrade;if($('mrg'))$('mrg').onclick=mergeMode;$('sell').onclick=sell;$('aimB').onclick=aimMode;if($('rep'))$('rep').onclick=repairSel;
     if(t.aim)$('clrB').onclick=()=>{t.aim=null;S.aiming=null;ui(true);};
-    info.hidden=false;
+    addX();info.hidden=false;
   }else if(S.build){
     const d=TD[S.build];
     info.innerHTML=`<h3>${d.ad} · ${d.cost} altın</h3><p>${d.desc}</p><p style="margin:0">Kurmak için çimenlere dokun. Vazgeçmek için kutuya tekrar dokun ya da <kbd>Esc</kbd>.</p>`;
-    info.hidden=false;
+    addX();info.hidden=false;
   }else if(su.length){
     const by={};for(const u of su)by[u.k]=(by[u.k]||0)+1;
     info.innerHTML=`<h3>${su.length} asker seçili</h3><div class="units">${UKEYS.filter(k=>by[k]).map(k=>`<span>${by[k]} ${UD[k].ad}</span>`).join('')}</div>
-    <p>${su.length===1?UD[su[0].k].desc+' ':''}Haritada gideceği yere dokun. Canavara dokunursan ona saldırır.</p>
-    <div class="btns"><button class="b" id="uall">Hepsini seç</button><button class="b" id="unone">Seçimi bırak</button></div>`;
-    $('uall').onclick=()=>selectAll();$('unone').onclick=deselectUnits;
-    info.hidden=false;
+    <p>${su.every(u=>u.hold)?'Nöbette: yerinden ayrılmaz, menzile gireni vurur. ':''}Gideceği yere ya da saldıracağı canavara dokun.</p>
+    <div class="btns"><button class="b ${su.every(u=>u.hold)?'go':''}" id="uhold">${su.every(u=>u.hold)?'Serbest bırak':'Sabit dur'}</button><button class="b" id="uall">Hepsini seç</button></div>`;
+    $('uhold').onclick=holdSel;$('uall').onclick=()=>selectAll();
+    addX();info.hidden=false;
   }else info.hidden=true;
 }
+function addX(){const i=$('info');i.insertAdjacentHTML('afterbegin','<button class="x" id="px" aria-label="Kapat">×</button>');$('px').onclick=clearSel;}
 function drawMaps(){
   const box=$('maps');
   box.innerHTML=MAPS.map((m,i)=>`<button class="map${i===pickMap?' on':''}" data-i="${i}"><canvas width="192" height="120"></canvas><b>${m.ad}</b><small>${m.zor} · Rekor: ${getBest(i)?'dalga '+getBest(i):'yok'}</small></button>`).join('');
@@ -94,4 +95,7 @@ function aimMode(){if(!S.sel)return;S.merging=null;S.aiming=S.aiming?null:S.sel;
 function pick(k){S.build=S.build===k?null:k;S.sel=null;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
 function clearSel(){for(const u of S.units)u.sel=false;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
 
-function world(ev){const r=C.getBoundingClientRect();return[(ev.clientX-r.left-ox)/sc,(ev.clientY-r.top-oy)/sc];}
+/* telefon dik tutulunca oyun 90° döndürülür (ROT): dokunma noktası oyunun kendi koordinatına çevrilir */
+let ROT=false;
+const cpos=e=>ROT?[e.clientY,innerWidth-e.clientX]:[e.clientX,e.clientY];
+function world(ev){const p=cpos(ev);return[(p[0]-ox)/sc,(p[1]-oy)/sc];}

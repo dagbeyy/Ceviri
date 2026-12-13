@@ -23,6 +23,7 @@ const foes=()=>S.mons.length?S.enemies.concat(S.mons):S.enemies;
 const defOf=u=>u.mon?MD[u.k]:UD[u.k];
 const atkDur=u=>Math.min(ADUR[u.k],defOf(u).rate*.95);
 const isTower=o=>o&&o.cx!=null;
+const reachOf=(u,t)=>defOf(u).range*T+(isTower(t)?20:t.r)+u.r*.5;
 
 function makeMons(n){
   const L=[],add=(k,c,g)=>{for(let i=0;i<c;i++)L.push([k,g]);};
@@ -67,7 +68,7 @@ function hurtUnit(u,a,src){
   if(u.dead)return;
   u.hp-=a;u.hit=.12;u.lastHit=S.t;
   /* saldırıya uğrayan asker (emirle yürümüyorsa) saldırgana döner */
-  if(!u.mon&&src&&src.mon&&!src.dead&&!u.order&&(!u.tg||u.tg.dead)){u.tg=src;u.forced=1;}
+  if(!u.mon&&!u.hold&&src&&src.mon&&!src.dead&&!u.order&&(!u.tg||u.tg.dead)){u.tg=src;u.forced=1;}
   if(u.hp>0)return;
   u.hp=0;u.dead=true;u.dt=0;u.st='dead';u.sel=false;
   if(u.mon){
@@ -127,9 +128,12 @@ function stepUnits(dt){
     if(u.order==='move'){if(fight(u,dt,1,u.px,u.py))u.order=null;continue;}
     u.think-=dt;
     if(u.think<=0){u.think=.22+Math.random()*.1;
-      if(u.tg&&(u.tg.dead||(!u.forced&&Math.hypot(u.tg.x-u.px,u.tg.y-u.py)>T*3.4)))u.tg=null;
-      if(!u.tg){u.forced=0;let best=d.ranged?d.range*T+T*.4:T*2.4;
-        for(const m of S.mons)if(!m.dead){const q=Math.hypot(m.x-u.x,m.y-u.y);if(q<best&&Math.hypot(m.x-u.px,m.y-u.py)<T*3.4){best=q;u.tg=m;}}}}
+      /* sabit duran asker yerinden ayrılmaz: sadece menziline gireni vurur */
+      const leash=u.hold?0:T*3.4;
+      if(u.tg&&(u.tg.dead||(!u.forced&&(u.hold?Math.hypot(u.tg.x-u.x,u.tg.y-u.y)>reachOf(u,u.tg)+4:Math.hypot(u.tg.x-u.px,u.tg.y-u.py)>leash))))u.tg=null;
+      if(!u.tg){u.forced=0;let best=u.hold?1e9:d.ranged?d.range*T+T*.4:T*2.4;
+        for(const m of S.mons)if(!m.dead){const q=Math.hypot(m.x-u.x,m.y-u.y);if(u.hold?q<=reachOf(u,m)&&q<best:q<best&&Math.hypot(m.x-u.px,m.y-u.py)<leash){best=q;u.tg=m;}}}}
+    if(u.hold&&u.tg&&!u.forced&&u.st!=='atk'&&Math.hypot(u.tg.x-u.x,u.tg.y-u.y)>reachOf(u,u.tg)+4)u.tg=null;
     if(u.tg||u.st==='atk')fight(u,dt,1);
     else if(Math.hypot(u.px-u.x,u.py-u.y)>5)fight(u,dt,1,u.px,u.py);
     else{u.st='idle';if(S.t-(u.lastHit||-9)>3)u.hp=Math.min(u.max,u.hp+dt*6);}
@@ -186,13 +190,17 @@ function moveSel(x,y){
   L.forEach((u,i)=>{const r=i/cols|0,c=i%cols;u.px=Math.min(W-T*.9,x+(r-(Math.ceil(n/cols)-1)/2)*sp);u.py=y+(c-(cols-1)/2)*sp;u.order='move';u.tg=null;u.forced=0;});
   part({t:'ring',x,y,r:18,life:.5,c:'#7ef08a'});snd('adim',.45,1,x);
 }
-function attackSel(m){const L=selU();for(const u of L){u.tg=m;u.forced=1;u.order=null;u.px=u.x;u.py=u.y;}
+function attackSel(m){const L=selU();for(const u of L){u.tg=m;u.forced=1;u.order=null;if(!u.hold){u.px=u.x;u.py=u.y;}}
   part({t:'ring',x:m.x,y:m.y-10,r:20,life:.5,c:'#ff6b6b'});snd('kilic',.25,1.3,m.x);}
 function orderAt(w){
   const m=unitAt(w,S.mons,26);
   if(m){attackSel(m);return;}
   moveSel(w[0],w[1]);
 }
+/* sabit dur: seçili askerler bulundukları (ya da gittikleri) yerde nöbet tutar */
+function holdSel(){const L=selU();if(!L.length)return;const on=!L.every(u=>u.hold);
+  for(const u of L){u.hold=on;if(on&&!u.order){u.px=u.x;u.py=u.y;u.tg=null;u.forced=0;}}
+  toast(on?'Askerler yerinde sabit duracak':'Askerler serbest, yaklaşan canavarı kovalar');snd('adim',.4,1.1,L[0].x);ui(true);}
 /* ---------- çizim ---------- */
 const GLOWC=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
   r.addColorStop(0,'rgba(255,120,30,.55)');r.addColorStop(.5,'rgba(255,70,10,.18)');r.addColorStop(1,'rgba(255,40,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return c;})();
@@ -222,6 +230,8 @@ function drawUnits(g){
   g.globalCompositeOperation='lighter';
   for(const m of S.mons)if(m.k!=='cin'&&(!m.dead||m.dt<1)){const R=MD[m.k].sz*.55;g.globalAlpha=m.dead?1-m.dt:1;g.drawImage(GLOWC,m.x-R,m.y-R*.55,R*2,R*1.1);}
   g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  for(const u of S.units)if(u.hold&&!u.dead){const x=u.px+7,y=u.py+4;g.strokeStyle='#3a2a1a';g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-13);g.stroke();
+    g.fillStyle=u.sel?'#7ef08a':'#e8c547';g.beginPath();g.moveTo(x,y-13);g.lineTo(x+7,y-10.5);g.lineTo(x,y-8);g.fill();}
   const L=S.units.concat(S.mons).sort((a,b)=>(a.dead?-1:0)-(b.dead?-1:0)||a.y-b.y);
   const M=g.getTransform();
   for(const u of L)drawUnit(g,u,M);

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/oyun.css">
 </head>
 <body>
+<div id="app">
 <canvas id="c" aria-label="Oyun alanı"></canvas>
 <div class="bar" id="bar">
   <h1>Magma Kalkanı</h1>
@@ -45,13 +46,14 @@
       <li>Yanan çimenler ve sıçrayan lav yakındaki taretlere zarar verir. Hasarlı taret yavaşlar, tamamen yanınca durur: altınla <b>onar</b>.</li>
       <li>Lav köye ulaşırsa <b>evler alev alır</b> ve yanıp kömürleşir.</li>
       <li><b>Lav canavarları</b> ormandan çıkıp köye yürür, yolda askerlerine ve taretlerine saldırır. Üstteki asker kutularından <b>şövalye, okçu, barbar</b> çağır.</li>
-      <li>Askere dokunup seç (çift dokunuş: o türün hepsi), sonra haritada gideceği yere ya da saldıracağı canavara dokun. <b>Basılı tutup sürükle</b> ya da <b>Shift + sürükle</b>: kutuyla seç. Seçili askerden sürükleyerek de yön verebilirsin.</li>
+      <li>Askere dokunup seç (çift dokunuş: o türün hepsi), sonra haritada gideceği yere ya da saldıracağı canavara dokun. <b>Basılı tutup sürükle</b> ya da <b>Shift + sürükle</b>: kutuyla seç. Seçili askerden sürükleyerek de yön verebilirsin. <b>Sabit dur</b> (H) ile askerler yerinden ayrılmadan nöbet tutar.</li>
       <li>Yan yana iki <b>3. seviye</b> taret <b>birleşip evrimleşir</b>: 10 farklı güçlü taret formu var.</li>
       <li>Haritayı <b>sürükleyerek</b> kaydır, fare tekerleği, iki parmak ya da sağdaki <b>+ / −</b> ile yakınlaştır. Çevrede kurtlar, ayılar ve kuşlar dolaşıyor.</li>
     </ul>
     <div class="maps" id="maps"></div>
     <button class="b go" id="ovB">Oyuna başla</button>
   </div>
+</div>
 </div>
 <script src="js/harita.js"></script>
 <script src="js/tanim.js"></script>

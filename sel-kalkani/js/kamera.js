@@ -8,19 +8,18 @@ function zoomAt(f,sx,sy){
 }
 function zoomBy(f){camAnim={z:Math.max(1,Math.min(ZMAX,Z*f)),sx:vcx,sy:vcy};}
 C.addEventListener('wheel',e=>{e.preventDefault();camAnim=null;camBusy=performance.now();
-  const r=C.getBoundingClientRect();zoomAt(Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0018),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+  const q=cpos(e);zoomAt(Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?33:1)))*.0018),q[0],q[1]);},{passive:false});
 C.addEventListener('pointermove',e=>{
   const w=world(e);S.hw=w;S.hover=[Math.floor(w[0]/T),Math.floor(w[1]/T)];
   if(!ptrs.has(e.pointerId)||!gest)return;
-  ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  ptrs.set(e.pointerId,cpos(e));
   if(gest.box){S.box[2]=w[0];S.box[3]=w[1];gest.moved=true;return;}
-  if(gest.ord){const dx=e.clientX-gest.x,dy=e.clientY-gest.y;if(Math.hypot(dx,dy)>8){gest.moved=true;S.ordLine=[gest.ord.x,gest.ord.y-6,w[0],w[1]];}return;}
-  const r=C.getBoundingClientRect();
+  if(gest.ord){const q=cpos(e),dx=q[0]-gest.x,dy=q[1]-gest.y;if(Math.hypot(dx,dy)>8){gest.moved=true;S.ordLine=[gest.ord.x,gest.ord.y-6,w[0],w[1]];}return;}
   if(gest.pinch&&ptrs.size>=2){
-    const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
+    const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
     Z=Math.max(1,Math.min(ZMAX,gest.z0*d/gest.d0));sc=sc0*Z;CX=gest.wx-(mx-vcx)/sc;CY=gest.wy-(my-vcy)/sc;cam();camBusy=performance.now();
   }else if(!gest.pinch){
-    const dx=e.clientX-gest.x,dy=e.clientY-gest.y;
+    const q=cpos(e),dx=q[0]-gest.x,dy=q[1]-gest.y;
     if(!gest.moved&&Math.hypot(dx,dy)>(e.pointerType==='mouse'?6:12))gest.moved=true;
     if(gest.moved){CX=gest.cx-dx/sc;CY=gest.cy-dy/sc;cam();C.style.cursor='grabbing';}
   }
@@ -30,9 +29,9 @@ C.addEventListener('contextmenu',e=>{e.preventDefault();if(selU().length&&S.star
 C.addEventListener('pointerdown',e=>{
   if(e.button===2)return;
   try{C.setPointerCapture(e.pointerId);}catch(_){}
-  ptrs.set(e.pointerId,[e.clientX,e.clientY]);camAnim=null;
+  ptrs.set(e.pointerId,cpos(e));camAnim=null;
   if(ptrs.size===1){
-    gest={x:e.clientX,y:e.clientY,cx:CX,cy:CY,moved:false};
+    const q0=cpos(e);gest={x:q0[0],y:q0[1],cx:CX,cy:CY,moved:false};
     const w=world(e);
     if(S.started&&!S.over){
       /* seçili askerden sürüklemek: gideceği yeri çiz */
@@ -43,7 +42,7 @@ C.addEventListener('pointerdown',e=>{
       else{const g0=gest;setTimeout(()=>{if(gest===g0&&!g0.moved&&ptrs.size===1){g0.box=1;S.box=[w[0],w[1],w[0],w[1]];if(navigator.vibrate)navigator.vibrate(15);}},420);}
     }
   }
-  else if(ptrs.size===2){S.box=null;S.ordLine=null;const[a,b]=[...ptrs.values()],r=C.getBoundingClientRect(),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
+  else if(ptrs.size===2){S.box=null;S.ordLine=null;const[a,b]=[...ptrs.values()],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
     gest={pinch:true,moved:true,d0:Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1])),z0:Z,wx:(mx-ox)/sc,wy:(my-oy)/sc};}
 });
 const endPtr=e=>{
@@ -106,21 +105,23 @@ $('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
 $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
-$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(innerHeight>innerWidth*1.2)setTimeout(()=>toast('Telefonu yan çevirirsen harita büyür'),300);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;S.started=true;ui(true);};
+$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;S.started=true;ui(true);};
 const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
 if(!fsOk)$('fs').hidden=true;
 function fs(){
   const on=document.fullscreenElement||document.webkitFullscreenElement;
-  try{const r=on?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(r&&r.catch)r.catch(()=>toast('Tam ekran burada açılamadı'));}catch(e){toast('Tam ekran burada açılamadı');}
+  try{const r=on?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(r&&r.catch)r.then(()=>{if(!on&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});},()=>toast('Tam ekran burada açılamadı'));}catch(e){toast('Tam ekran burada açılamadı');}
 }
 $('fs').onclick=fs;
 const fsl=()=>{$('fs').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'Küçült':'Tam ekran';};
 document.addEventListener('fullscreenchange',fsl);document.addEventListener('webkitfullscreenchange',fsl);
+addEventListener('resize',()=>resize());
 addEventListener('keydown',e=>{
   const i='1234'.indexOf(e.key),j='567'.indexOf(e.key);
   if(i>=0)pick(KEYS[i]);
   else if(j>=0&&e.key)buyUnit(UKEYS[j]);
   else if(e.key==='q'||e.key==='Q')selectAll();
+  else if(e.key==='h'||e.key==='H')holdSel();
   else if(e.key===' '){e.preventDefault();startWave();}
   else if(e.key==='Escape')clearSel();
   else if(e.key==='u'||e.key==='U')upgrade();
@@ -139,9 +140,12 @@ addEventListener('keydown',e=>{
 });
 
 function resize(){
-  vw=innerWidth;vh=innerHeight;dpr=Math.min(2,devicePixelRatio||1);
+  ROT=matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth;
+  const app=$('app');app.classList.toggle('rot',ROT);
+  vw=ROT?innerHeight:innerWidth;vh=ROT?innerWidth:innerHeight;dpr=Math.min(2,devicePixelRatio||1);
+  app.style.width=vw+'px';app.style.height=vh+'px';app.classList.toggle('cmp',vh<=560||vw<=700);app.style.setProperty('--rw',innerWidth+'px');
   C.width=Math.round(vw*dpr);C.height=Math.round(vh*dpr);
-  const bh=$('bar').getBoundingClientRect().height,ah=vh-bh-8;
+  const bh=$('bar').offsetHeight,ah=vh-bh-8;
   sc0=Math.min(vw/W,ah/H);VT=bh;vcx=vw/2;vcy=(bh+vh)/2;
   FIT0={L:W/2-vcx/sc0,R:W/2+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};
   FIT={L:FIT0.L-MX,R:FIT0.R+MX,T:FIT0.T-MY,B:FIT0.B+MY};
