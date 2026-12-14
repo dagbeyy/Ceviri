@@ -15,6 +15,7 @@
 <div class="bar" id="bar">
   <h1>Magma Kalkanı</h1>
   <div class="chips" id="chips"></div>
+  <button class="chip army" id="armyB" title="Ordu: askerler, kahraman, set, kanal, köy" aria-label="Ordu"><canvas width="88" height="88"></canvas><small>Ordu</small></button>
   <div class="chips uchips" id="uchips"></div>
   <div class="chips xchips" id="xchips"></div>
   <div class="stats">
@@ -58,6 +59,9 @@
       <li><b>Köylüler</b> ormandan <b>odun</b>, taş ocağından <b>taş</b> getirir; setler odun ve taşla yapılır. Canavar ya da lav yaklaşınca evlere kaçarlar, onları koru.</li>
       <li>Soldaki <b>büyüler</b> (G, J, K) altın istemez: buz yağmuru, yolu kesen toprak seddi ve sıçrayan yıldırım.</li>
       <li><b>Lav kanalı</b> (O): yolun yanına kazılır, geçen magmanın bir kısmını çukura saptırır; soğuyan lav taş verir.</li>
+      <li><b>Köy binaları</b> (V): pazar (odun, taş ve altın takası), kışla (ucuz asker), demirci (güçlü asker), kuyu (yangın çabuk söner).</li>
+      <li><b>Gece</b> ormandaki canavarlar ancak çok yakından görülür; <b>yağmurda</b> magma yavaşlar, su taretleri güçlenir.</li>
+      <li>Oyun her dalga sonunda <b>kaydedilir</b>, menüden <b>Devam et</b> ile sürdürülür. <b>Başarımlar</b> menüde listelenir.</li>
       <li>20 dalgayı geçince <b>sonsuz mod</b>a devam edebilirsin; rekorun her harita için kaydedilir.</li>
       <li><b>Orman</b> askerlerine siper olur: daha az hasar alırlar, canavarlar onları geç fark eder, ilk vuruş <b>pusu</b> olur (2 kat). Ormandaki okçu daha uzağa atar, canavarlar ormanda yavaşlar.</li>
       <li>Canavar öldüren asker <b>terfi eder</b>: Onbaşı, Çavuş, Yüzbaşı, Komutan. Her rütbe daha güçlüdür.</li>
@@ -67,6 +71,8 @@
     </ul>
     </details>
     <div class="maps" id="maps"></div>
+    <details id="ovA"><summary id="achS">🏆 Başarımlar</summary><div class="achl" id="achL"></div></details>
+    <button class="b go" id="ovC" hidden>Devam et</button>
     <button class="b go" id="ovB">Oyuna başla</button>
     <button class="b go" id="ovE" hidden>Sonsuz moda devam ▶</button>
   </div>
@@ -85,6 +91,10 @@
 <script src="js/buyu.js"></script>
 <script src="js/kanal.js"></script>
 <script src="js/koy.js"></script>
+<script src="js/bina.js"></script>
+<script src="js/hava.js"></script>
+<script src="js/kayit.js"></script>
+<script src="js/basari.js"></script>
 <script src="js/sivi.js"></script>
 <script src="js/arayuz.js"></script>
 <script src="js/kamera.js"></script>

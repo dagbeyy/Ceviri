@@ -67,6 +67,7 @@ const endPtr=e=>{
 C.addEventListener('pointerup',endPtr);C.addEventListener('pointercancel',endPtr);
 function tap(e){
   if(S.over)return;
+  if($('app').classList.contains('tray')){$('app').classList.remove('tray');}
   const w=world(e),x=Math.floor(w[0]/T),y=Math.floor(w[1]/T);S.hover=[x,y];S.hw=w;
   if(S.merging){
     const o=towerAt(x,y);
@@ -94,6 +95,7 @@ function tap(e){
   if(selU().length&&!S.build&&S.started){orderAt(w);ui(true);return;}
   if(!S.build&&S.started&&wallTap(w))return;
   if(!S.build&&S.started&&chanSel(w))return;
+  if(!S.build&&S.started&&bldAt(w)){clearSel();S.villP=true;snd('tik',.35);ui(true);return;}
   const tw=towerAt(x,y);
   if(tw){S.sel=tw;S.build=null;S.selW=null;snd('tik',.35);ui(true);return;}
   if(S.build){
@@ -115,7 +117,8 @@ $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
 $('ovE').onclick=()=>{S.over=false;S.endless=true;$('ov').hidden=true;$('ovE').hidden=true;toast('Sonsuz mod! Canavarlar her dalgada daha güçlü');ui(true);};
-$('ovB').onclick=()=>{$('ovE').hidden=true;setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;ui(true);};
+$('ovC').onclick=()=>{if(!loadGame())return;$('ovE').hidden=true;$('ovC').hidden=true;$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;toast('Kayıt yüklendi: dalga '+S.wave);ui(true);};
+$('ovB').onclick=()=>{$('ovE').hidden=true;$('ovC').hidden=true;setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;ui(true);};
 const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
 if(!fsOk)$('fs').hidden=true;
 function fs(){
@@ -133,6 +136,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='8')heroBtn();
   else if(e.key==='9')wallMode();
   else if(e.key==='o'||e.key==='O')chanMode();
+  else if(e.key==='v'||e.key==='V')villMode();
   else if(e.key.length===1&&SPK.some(k=>SP[k].key===e.key.toUpperCase()))spellBtn(SPK.find(k=>SP[k].key===e.key.toUpperCase()));
   else if(e.key==='e'||e.key==='E')howl();
   else if(e.key==='q'||e.key==='Q')selectAll();

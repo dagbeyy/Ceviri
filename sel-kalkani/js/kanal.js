@@ -30,7 +30,7 @@ function chanSell(){const c=S.selC;if(!c)return;S.gold+=Math.floor(c.spent*.5);S
 /* yoldan geçen magma kanalın ağzına gelince bir kısmı çukura akar */
 function chanDivert(e,d0){
   for(const c of S.chans){const D=CD[c.lv];if(d0<c.d&&e.d>=c.d&&c.fill<D.cap){
-    const a=Math.min(e.hp*D.frac,D.cap-c.fill);if(a<=0)continue;c.fill+=a;c.flow=1.4;hurt(e,a);
+    const a=Math.min(e.hp*D.frac,D.cap-c.fill);if(a<=0)continue;c.fill+=a;S.diverted=(S.diverted||0)+a;c.flow=1.4;hurt(e,a);
     for(let i=0;i<4;i++)part({t:'flame',x:c.jx+(Math.random()-.5)*14,y:c.jy+(Math.random()-.5)*14,vx:(c.x-c.jx)*.6,vy:(c.y-c.jy)*.6-10,r:1.4+Math.random(),life:.5});
     if(c.fill>=D.cap){txt(c.x,c.y-30,'Çukur doldu','#ffb03a');}}}
 }

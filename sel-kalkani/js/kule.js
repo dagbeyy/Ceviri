@@ -17,7 +17,7 @@ function step(dt){
     if(e.dead)continue;
     e.slowT-=dt;e.frzT-=dt;
     const f=e.frzT>0?0:e.slowT>0?e.slow:1;
-    const d0=e.d;e.d+=ED[e.k].sp*T*f*dt;damHold(e,d0);chanDivert(e,d0);if(e.dead)continue;
+    const d0=e.d;e.d+=ED[e.k].sp*T*f*dt*rainK();damHold(e,d0);chanDivert(e,d0);if(e.dead)continue;
     {const ps=e.ps,hl=EV[e.k][1],mv=ED[e.k].sp*T*f*dt*.7;
      for(let j=0;j<ps.length;j+=5){ps[j]+=mv*ps[j+3];if(ps[j]>hl){ps[j]-=2*hl;const v=Math.random()+Math.random()-1;ps[j+1]=v;ps[j+3]=.35+.85*(1-v*v)+Math.random()*.15;}}}
     const p=posAt(e.d);e.x=p[0];e.y=p[1];
@@ -120,10 +120,10 @@ function step(dt){
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
   stepUnits(dt);stepMons(dt);
-  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);stepSpells(dt);stepChans(dt);stepVill(dt);
+  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);stepSpells(dt);stepChans(dt);stepVill(dt);stepWeather(dt);
   if(S.lives<=0){S.lives=0;end(false);return;}
   if(S.active&&!S.spawns.length&&!S.enemies.length&&!S.mons.length){
-    S.active=false;const b=20+S.wave*3;S.gold+=b;
+    S.active=false;const b=20+S.wave*3;S.gold+=b;if(S.rain>0)S.rainWin=true;saveGame();
     if(S.wave>best){best=S.wave;setBest(MAP,best);}
     if(S.wave>=MAXW&&!S.endless){end(true);return;}
     if(S.endless&&S.wave%5===0){S.lives=Math.min(20,S.lives+2);toast('Sonsuz mod: dalga '+S.wave+' geride! +'+b+' altın, köy +2 can');snd('zafer',.45);return;}
@@ -132,7 +132,7 @@ function step(dt){
 }
 const score=()=>S.wave*100+(S.kills||0)*5+S.lives*10;
 function end(win){
-  S.over=true;snd(win?'zafer':'gurleme',.8,win?.9:.7);
+  S.over=true;snd(win?'zafer':'gurleme',.8,win?.9:.7);if(win)S.won=true;clearSave();setTimeout(contBtn,0);
   if(S.wave>best){best=S.wave;setBest(MAP,best);}
   const sc=score(),old=getScore(MAP),rec=sc>old;if(rec)setScore(MAP,sc);
   const ps=' Puan: '+sc+(rec?' (yeni rekor!)':' (rekor: '+old+')');

@@ -93,8 +93,8 @@ function buyUnit(k){
   if(!S.started||S.over)return;
   const d=UD[k],alive=S.units.filter(u=>!u.dead&&!u.hero).length;
   if(alive>=MAXU){toast('En fazla '+MAXU+' asker olabilir');return;}
-  if(S.gold<d.cost){toast('Yeterli altın yok');return;}
-  S.gold-=d.cost;
+  const c=ucost(k);if(S.gold<c){toast('Yeterli altın yok');return;}
+  S.gold-=c;
   const hs=S.houses.filter(h=>h.burnt<1),h=hs.length?hs[Math.random()*hs.length|0]:{x:W-T*.5,y:EY};
   const u=newUnit(k,h.x-10,h.y+18);
   /* toplanma yeri: köyün önü; seçili asker varsa onların yanına */
@@ -118,13 +118,13 @@ function hurtUnit(u,a,src){
   if(u.hp>0)return;
   u.hp=0;u.dead=true;u.dt=0;u.st='dead';u.sel=false;
   if(u.mon){
-    const d=MD[u.k];S.gold+=d.gold;txt(u.x,u.y-24,'+'+d.gold,'#ffd34d');S.kills=(S.kills||0)+1;
+    const d=MD[u.k];S.gold+=d.gold;txt(u.x,u.y-24,'+'+d.gold,'#ffd34d');S.kills=(S.kills||0)+1;if(isNight())S.nightKills=(S.nightKills||0)+1;
     if(d.split)for(let i=0;i<2;i++){const c=addMon(d.split,u.x+(i?12:-12),u.y+(Math.random()-.5)*14,u.n,{gy:u.gy,aware:1});c.hit=.15;}
     if(src&&!src.mon&&!src.dead&&UD[src.k])promote(src);
     for(let i=0;i<12;i++)part({t:'flame',x:u.x+(Math.random()-.5)*d.r*2,y:u.y-6-Math.random()*d.r,vx:(Math.random()-.5)*40,vy:-30-Math.random()*30,r:1.2+Math.random()*1.4,life:.6});
     for(let i=0;i<4;i++)part({t:'steam',x:u.x+(Math.random()-.5)*16,y:u.y-10,vx:(Math.random()-.5)*16,vy:-35,c:'#d8dde0',r:6,life:.9});
     snd('tiss',.3,u.k==='golem'?.6:1.1,u.x);
-  }else if(u.vil){txt(u.x,u.y-30,'Köylü öldü!','#ff8a8a');snd('gurleme',.15,1.9,u.x);}
+  }else if(u.vil){S.villLost=true;txt(u.x,u.y-30,'Köylü öldü!','#ff8a8a');snd('gurleme',.15,1.9,u.x);}
   else{txt(u.x,u.y-30,UD[u.k].ad+' düştü','#ff8a8a');snd('gurleme',.18,1.6,u.x);ui(true);}
 }
 function damage(tg,a,src){
@@ -143,6 +143,7 @@ function damage(tg,a,src){
 function strike(u){
   const d=defOf(u),tg=u.atg;if(!tg||tg.dead||(isTower(tg)&&tg.hp<=0))return;
   let dm=u.dmg;
+  if(!u.mon&&!u.hero&&S.bld.demirci)dm*=1.15;
   if(!u.mon&&!u.hero&&perk('kor')){const h=heroAlive();if(h&&Math.hypot(h.x-u.x,h.y-u.y)<T*3)dm*=1.2;}
   if(u.hero&&Math.random()<.2)snd('hirlama',.3,1.4,u.x);
   if(!u.mon&&u.wood&&tg.mon&&!tg.aware){dm*=2;tg.aware=1;txt(tg.x,tg.y-36,'Pusu!','#b9f27a');}
@@ -200,7 +201,7 @@ function stepUnits(dt){
       if(!u.tg&&d.heal){let bw=.9;for(const a of S.units)if(a!==u&&!a.dead&&a.hp/a.max<bw){const q=Math.hypot(a.x-u.x,a.y-u.y);
         if(u.hold?q<=reachOf(u,a):q<rangeOf(u)*T+T*1.5&&Math.hypot(a.x-u.px,a.y-u.py)<leash+T){bw=a.hp/a.max;u.tg=a;}}}
       if(!u.tg){u.forced=0;let best=u.hold?1e9:d.ranged?rangeOf(u)*T+T*.4:T*2.4;
-        for(const m of S.mons)if(seen(m)&&!(d.ball&&MD[m.k].fly)){const q=Math.hypot(m.x-u.x,m.y-u.y);if(u.hold?q<=reachOf(u,m)&&q<best:q<best&&Math.hypot(m.x-u.px,m.y-u.py)<leash){best=q;u.tg=m;}}}}
+        for(const m of S.mons)if(seen(m)&&!(d.ball&&MD[m.k].fly)&&!hidN(m,u)){const q=Math.hypot(m.x-u.x,m.y-u.y);if(u.hold?q<=reachOf(u,m)&&q<best:q<best&&Math.hypot(m.x-u.px,m.y-u.py)<leash){best=q;u.tg=m;}}}}
     if(u.hold&&u.tg&&!u.forced&&u.st!=='atk'&&Math.hypot(u.tg.x-u.x,u.tg.y-u.y)>reachOf(u,u.tg)+4)u.tg=null;
     if(u.tg||u.st==='atk')fight(u,dt,1);
     else if(Math.hypot(u.px-u.x,u.py-u.y)>5)fight(u,dt,1,u.px,u.py);
@@ -302,7 +303,8 @@ function drawUnit(g,u,M){
   let k=Math.round((Math.PI/2-u.a)/(Math.PI/4));k=((k%8)+8)%8;const mir=k>4,dir=mir?8-k:k;
   const row=u.vil?(u.dead?0:u.st==='run'?3:u.st==='atk'?2:u.st==='walk'?1:0):u.dead?3:u.st==='atk'?2:u.st==='walk'?1:0;
   const fr=u.vil?(row===2?(S.t*9|0)%8:row?(u.f|0)%8:((S.t*7.5+u.x*.1)|0)%8):row===3?Math.min(7,u.dt/.8*7|0):row===2?Math.min(7,u.at/atkDur(u)*8|0):row===1?(u.f|0)%8:((S.t*7.5+u.x*.1)|0)%8;
-  const al=u.dead?Math.max(0,1-Math.max(0,u.dt-(u.mon?1.4:u.vil?.2:2))/.9):1;if(al<=0)return;
+  let al=u.dead?Math.max(0,1-Math.max(0,u.dt-(u.mon?1.4:u.vil?.2:2))/.9):1;if(al<=0)return;
+  if(u.mon&&u.wood&&!u.dead&&isNight())al*=.4;
   g.globalAlpha=al;
   if(!u.mon||d.fly){g.fillStyle='rgba(0,0,0,'+(d.fly?.16:.22)+')';g.beginPath();g.ellipse(u.x+2,u.y+2,D*.2,D*.1,0,0,6.28);g.fill();}
   if(u.mon&&u.frzT>0){g.fillStyle='rgba(200,240,255,.45)';g.beginPath();g.ellipse(u.x,u.y-D*.15,D*.26,D*.36,0,0,6.28);g.fill();}

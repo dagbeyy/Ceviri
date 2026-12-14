@@ -11,11 +11,16 @@ for(const b of uchips.children){const k=b.dataset.u,g=b.querySelector('canvas').
 uchips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)buyUnit(b.dataset.u);});
 /* kahraman ve set kutuları */
 const xchips=$('xchips');
-xchips.innerHTML=`<button class="chip" id="chH" title="Kurt Binicisi, ${UD.kahraman.cost} altın (8)" aria-label="Kurt Binicisi"><kbd>8</kbd><canvas width="88" height="88"></canvas><small id="chHs">${UD.kahraman.cost}</small></button><button class="chip" id="chW" title="Set çek, ${WD[1].cost} altın (9)" aria-label="Set çek"><kbd>9</kbd><canvas width="88" height="88"></canvas><small>${WD[1].cost}</small></button><button class="chip" id="chC" title="Lav kanalı kaz, ${CD[1].cost} altın (O)" aria-label="Lav kanalı"><kbd>O</kbd><canvas width="88" height="88"></canvas><small>${CD[1].cost}</small></button>`;
+xchips.innerHTML=`<button class="chip" id="chH" title="Kurt Binicisi, ${UD.kahraman.cost} altın (8)" aria-label="Kurt Binicisi"><kbd>8</kbd><canvas width="88" height="88"></canvas><small id="chHs">${UD.kahraman.cost}</small></button><button class="chip" id="chW" title="Set çek, ${WD[1].cost} altın (9)" aria-label="Set çek"><kbd>9</kbd><canvas width="88" height="88"></canvas><small>${WD[1].cost}</small></button><button class="chip" id="chC" title="Lav kanalı kaz, ${CD[1].cost} altın (O)" aria-label="Lav kanalı"><kbd>O</kbd><canvas width="88" height="88"></canvas><small>${CD[1].cost}</small></button><button class="chip" id="chV" title="Köy binaları ve pazar (V)" aria-label="Köy binaları"><kbd>V</kbd><canvas width="88" height="88"></canvas><small>Köy</small></button>`;
 {const hc=$('chH').querySelector('canvas').getContext('2d'),wc=$('chW').querySelector('canvas').getContext('2d');
  const hi=()=>{if(!SHEET.kahraman)return setTimeout(hi,300);hc.clearRect(0,0,88,88);hc.drawImage(SHEET.kahraman,0,128*4*1,128,128,-14,-12,116,116);};hi();
  const wi=()=>{if(!ok('b_set'))return setTimeout(wi,300);wc.clearRect(0,0,88,88);wc.drawImage(IMG.b_set,256,40,128,170,8,2,72,96);};wi();}
-$('chH').onclick=heroBtn;$('chW').onclick=wallMode;$('chC').onclick=chanMode;
+$('chH').onclick=heroBtn;$('chW').onclick=wallMode;$('chC').onclick=chanMode;$('chV').onclick=villMode;
+{const g=$('chV').querySelector('canvas').getContext('2d');g.translate(44,50);g.fillStyle='#f2e2c4';g.fillRect(-22,-8,44,30);g.fillStyle='#c8321e';g.beginPath();g.moveTo(-28,-6);g.lineTo(0,-30);g.lineTo(28,-6);g.fill();g.fillStyle='#6a4022';g.fillRect(-6,8,12,14);g.fillStyle='#8fd3ff';g.fillRect(-18,0,8,8);g.fillRect(10,0,8,8);}
+/* telefonda ordu tepsisi: asker, kahraman, set, kanal ve köy kutuları tek düğmede */
+{const g=$('armyB').querySelector('canvas').getContext('2d');const f=()=>{if(!SHEET.sovalye||!SHEET.okcu)return setTimeout(f,300);g.drawImage(SHEET.okcu,0,0,96,96,6,-6,80,80);g.drawImage(SHEET.sovalye,0,0,96,96,-16,0,90,90);};f();}
+$('armyB').onclick=()=>{const a=$('app');a.style.setProperty('--bh',$('bar').offsetHeight+'px');a.classList.toggle('tray');};
+function uchipCost(){for(const b of uchips.children)b.querySelector('small').textContent=ucost(b.dataset.u);}
 {const g=$('chC').querySelector('canvas').getContext('2d');g.translate(44,48);g.lineCap='round';g.strokeStyle='#3b2a1e';g.lineWidth=14;g.beginPath();g.moveTo(-34,-22);g.lineTo(8,6);g.stroke();g.strokeStyle='#ff7a1a';g.lineWidth=6;g.stroke();
  g.fillStyle='#5d5048';g.beginPath();g.ellipse(14,12,24,17,0,0,6.28);g.fill();g.fillStyle='#ff8a2a';g.beginPath();g.ellipse(14,12,17,11,0,0,6.28);g.fill();g.fillStyle='#ffd34d';g.beginPath();g.ellipse(10,9,7,4,0,0,6.28);g.fill();}
 const cache={};
@@ -27,14 +32,15 @@ function ui(full){
   {const h=heroAlive();$('chH').classList.toggle('poor',!h&&(S.heroLv?true:S.gold<UD.kahraman.cost));$('chH').classList.toggle('on',!!(h&&h.sel));
    set('chHs',h?'Sv '+S.heroLv:S.heroLv?Math.ceil(S.heroT)+' sn':String(UD.kahraman.cost));$('chW').classList.toggle('on',S.wallMode);$('chW').classList.toggle('poor',!canPay(WD[1]));$('chC').classList.toggle('on',S.chanMode);$('chC').classList.toggle('poor',S.gold<CD[1].cost||S.chans.length>=MAXC);}
   set('wood',String(S.wood|0));set('stone',String(S.stone|0));spellUI();
-  for(const b of uchips.children)b.classList.toggle('poor',S.gold<UD[b.dataset.u].cost||alive.length>=MAXU);
+  for(const b of uchips.children)b.classList.toggle('poor',S.gold<ucost(b.dataset.u)||alive.length>=MAXU);
+  $('chV').classList.toggle('on',S.villP);$('pause').classList.toggle('on',S.paused);
   set('ucount',alive.length+'/'+MAXU);
   $('next').disabled=S.over||!S.started||(S.wave>=MAXW&&!S.endless);
-  set('next',S.active&&(S.enemies.length||S.mons.length)?'Sonraki dalga +15':'Dalgayı başlat');
+  {const cm=$('app').classList.contains('cmp'),nx=S.active&&(S.enemies.length||S.mons.length);set('next',nx?(cm?'Sonraki +15':'Sonraki dalga +15'):(cm?'Dalga ▶':'Dalgayı başlat'));}
   set('pause',S.paused?'Devam':'Duraklat');
   set('spd',S.speed+'x');
   {let c=0;for(const t of S.towers)c+=repCost(t);$('fix').hidden=!c;if(c)set('fix','Hepsini onar · '+c);}
-  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|w'+(S.selW?S.selW.lv+':'+Math.ceil(S.selW.hp/S.selW.max*20)+':'+(S.gold>=wallRep(S.selW))+(WD[S.selW.lv+1]?canPay(WD[S.selW.lv+1]):''):'')+'|c'+(S.selC?S.chans.indexOf(S.selC)+':'+S.selC.lv+':'+Math.round(S.selC.fill/20)+(CD[S.selC.lv+1]?S.gold>=CD[S.selC.lv+1].cost:''):'')+S.chanMode+'|s'+S.spell+S.wallMode+'|h'+S.heroLv+':'+S.heroPick+':'+Math.ceil(S.howlT||0)+':'+(S.heroLv<HMAX&&S.gold>=HUP[S.heroLv])+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+(u.wood?'w':'')+(u.kills||0)+Math.ceil(u.hp/u.max*10)).join('');
+  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|w'+(S.selW?S.selW.lv+':'+Math.ceil(S.selW.hp/S.selW.max*20)+':'+(S.gold>=wallRep(S.selW))+(WD[S.selW.lv+1]?canPay(WD[S.selW.lv+1]):''):'')+'|c'+(S.selC?S.chans.indexOf(S.selC)+':'+S.selC.lv+':'+Math.round(S.selC.fill/20)+(CD[S.selC.lv+1]?S.gold>=CD[S.selC.lv+1].cost:''):'')+S.chanMode+'|s'+S.spell+'|v'+(S.villP?BKEYS.map(k=>S.bld[k]?1:canPay(BD[k])?2:0).join('')+TRADE.map(t=>S[t[0]]>=t[1]?1:0).join(''):'')+S.wallMode+'|h'+S.heroLv+':'+S.heroPick+':'+Math.ceil(S.howlT||0)+':'+(S.heroLv<HMAX&&S.gold>=HUP[S.heroLv])+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+(u.wood?'w':'')+(u.kills||0)+Math.ceil(u.hp/u.max*10)).join('');
   if(!full&&cache.info===key)return;cache.info=key;
   const info=$('info');
   if(S.sel){
@@ -51,6 +57,7 @@ function ui(full){
     if(t.aim)$('clrB').onclick=()=>{t.aim=null;S.aiming=null;ui(true);};
     addX();info.hidden=false;
   }else if(S.selW){info.innerHTML=wallPanel();wallBind();addX();info.hidden=false;
+  }else if(S.villP){info.innerHTML=villPanel();villBind();addX();info.hidden=false;
   }else if(S.selC){info.innerHTML=chanPanel();chanBind();addX();info.hidden=false;
   }else if(S.chanMode){info.innerHTML=`<h3>Lav kanalı · ${CD[1].cost} altın</h3><p>Lav yolunun 1-2 kare yanındaki turuncu kesikli karelerden birine dokun. Kanal, geçen magmanın bir kısmını yandaki çukura saptırır.</p><p style="margin:0">Çukurdaki lav soğudukça taş verir. En fazla ${MAXC} kanal.</p>`;addX();info.hidden=false;
   }else if(S.spell){const d=SP[S.spell];info.innerHTML=`<h3>${d.ic} ${d.ad}</h3><p>${d.desc}</p><p style="margin:0">Vazgeçmek için düğmeye tekrar dokun.</p>`;addX();info.hidden=false;
@@ -73,6 +80,7 @@ function ui(full){
 }
 function addX(){const i=$('info');i.insertAdjacentHTML('afterbegin','<button class="x" id="px" aria-label="Kapat">×</button>');$('px').onclick=clearSel;}
 function drawMaps(){
+  contBtn();achList();
   const box=$('maps');
   box.innerHTML=MAPS.map((m,i)=>`<button class="map${i===pickMap?' on':''}" data-i="${i}"><canvas width="192" height="120"></canvas><b>${m.ad}</b><small>${m.zor} · Rekor: ${getBest(i)?'dalga '+getBest(i)+(getScore(i)?' · '+getScore(i)+' puan':''):'yok'}</small></button>`).join('');
   [...box.children].forEach((b,i)=>{
@@ -112,8 +120,8 @@ function merge(a,b){
   ui(true);
 }
 function aimMode(){if(!S.sel)return;S.merging=null;S.aiming=S.aiming?null:S.sel;if(S.aiming)toast('Vurulacak bölgeye dokun');ui(true);}
-function pick(k){S.build=S.build===k?null:k;S.sel=null;S.selW=null;S.wallMode=false;S.selC=null;S.chanMode=false;S.spell=null;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
-function clearSel(){for(const u of S.units)u.sel=false;S.selW=null;S.wallMode=false;S.selC=null;S.chanMode=false;S.spell=null;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
+function pick(k){S.villP=false;S.build=S.build===k?null:k;S.sel=null;S.selW=null;S.wallMode=false;S.selC=null;S.chanMode=false;S.spell=null;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
+function clearSel(){S.villP=false;for(const u of S.units)u.sel=false;S.selW=null;S.wallMode=false;S.selC=null;S.chanMode=false;S.spell=null;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
 
 /* telefon dik tutulunca oyun 90° döndürülür (ROT): dokunma noktası oyunun kendi koordinatına çevrilir */
 let ROT=false;

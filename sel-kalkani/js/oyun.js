@@ -8,6 +8,7 @@ function startWave(){
   let t=S.t+.5;
   for(const[k,g]of makeWave(S.wave)){S.spawns.push({k,n:S.wave,t});t+=g;}
   let tm=S.t+3;for(const[k,g]of makeMons(S.wave)){S.spawns.push({k,n:S.wave,t:tm});tm+=g;}
+  rainRoll();
   if(S.wave%5===0)toast('Dalga '+S.wave+': Dev lav seli geliyor!');
   else if(S.endless)toast('Sonsuz mod: dalga '+S.wave);
   ui(true);
@@ -35,12 +36,12 @@ function burnHouses(dt){
   for(const h of S.houses){
     if(h.fire<=0)continue;
     h.burnt=Math.min(1,h.burnt+dt*.045*h.fire);
-    h.fire=Math.max(0,h.fire-dt*(h.burnt>=1?.12:.018));
+    h.fire=Math.max(0,h.fire-dt*(h.burnt>=1?.12:.018)*(S.bld.kuyu?4:1));
     h.lit+=dt;
     const f=h.fire;
     if(Math.random()<dt*f*55)part({t:'flame',x:h.x+(Math.random()-.5)*30,y:h.y-6+(Math.random()-.5)*40,vx:(Math.random()-.5)*10,vy:-25-Math.random()*25,r:1.4+f*1.8+Math.random()*1.4,life:.45+Math.random()*.35});
     if(Math.random()<dt*(f*7+(h.burnt>.3?.6:0)))part({t:'steam',x:h.x+(Math.random()-.5)*22,y:h.y-24,vx:10+Math.random()*12,vy:-24-Math.random()*16,c:Math.random()<.5?'rgba(45,40,36,.42)':'rgba(80,74,68,.34)',r:4+Math.random()*3,life:1.8});
     if(Math.random()<dt*f*4)part({x:h.x+(Math.random()-.5)*30,y:h.y-10,vx:(Math.random()-.5)*60,vy:-60-Math.random()*60,c:'#ffd34d',r:1.4,life:.8});
-    if(f>.6)for(const o of S.houses)if(o!==h&&o.burnt<1&&o.fire<.3&&Math.abs(o.y-h.y)<T*1.9&&Math.random()<dt*.05)o.fire=Math.max(o.fire,.35);
+    if(f>.6&&!S.bld.kuyu)for(const o of S.houses)if(o!==h&&o.burnt<1&&o.fire<.3&&Math.abs(o.y-h.y)<T*1.9&&Math.random()<dt*.05)o.fire=Math.max(o.fire,.35);
   }
 }

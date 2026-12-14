@@ -112,7 +112,7 @@ function draw(){
       else if(t.hp<50){g.strokeStyle='#1e1410';g.lineWidth=2;g.beginPath();g.moveTo(t.x-12,t.y-10);g.lineTo(t.x-3,t.y-1);g.lineTo(t.x-8,t.y+8);g.moveTo(t.x+10,t.y-12);g.lineTo(t.x+4,t.y-3);g.stroke();}
       g.fillStyle='#1a0d08cc';g.fillRect(t.x-19,t.y+31,38,5);g.fillStyle=t.hp>60?'#7ef08a':t.hp>30?'#ffb03a':'#ff4a3a';g.fillRect(t.x-19,t.y+31,38*t.hp/100,5);
     }const b=TD[t.k].b;if(b==='spray'&&t.on){g.fillStyle='#bfefff';circ(g,t.x+Math.cos(t.a)*27,t.y+Math.sin(t.a)*27,5+Math.random()*2);}}
-  drawQuarries(g);drawChans(g);drawSpellsGround(g);
+  drawQuarries(g);drawBuildings(g,tm);drawChans(g);drawSpellsGround(g);
   drawUnits(g);
   if(S.merging){
     const m=S.merging,pu=.5+.5*Math.sin(tm*6);
@@ -157,6 +157,7 @@ function draw(){
   }
   g.globalAlpha=1;
   for(const a of S.animals)if(a.k==='kartal'||a.k==='karga')drawAnimal(g,a);
+  drawWeather(g,tm);
   drawSpellsSky(g);
   drawSelUI(g);
   if(S.flash>0){g.setTransform(1,0,0,1,0,0);g.fillStyle='rgba(235,240,255,'+S.flash*2+')';g.fillRect(0,0,C.width,C.height);}

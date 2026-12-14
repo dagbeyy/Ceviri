@@ -28,11 +28,12 @@ function castAt(w){
     for(let n=0;n<5;n++){let b=null,bd=n?T*1.9:T*1.3;for(const e of all)if(!hit.has(e)){const q=Math.hypot(e.x-cur.x,e.y-cur.y);if(q<bd){bd=q;b=e;}}
       if(!b)break;hit.add(b);pts.push([b.x,b.y-8]);if(b.mon){b.frzT=Math.max(b.frzT,.6);hurtUnit(b,dm);}else hurt(b,dm*1.4);
       txt(b.x,b.y-30,'-'+Math.round(b.mon?dm:dm*1.4),'#fff6a0');cur=b;dm*=.75;}
+    if(hit.size>=5)S.zap5=true;
     if(pts.length===1)pts.push([x,y]);
     S.zaps.push({pts,t:.4});S.flash=.18;S.shake=Math.max(S.shake,.22);
     for(let j=0;j<10;j++)part({x:pts[1][0],y:pts[1][1],vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160,c:'#fff6a0',r:1.4,life:.4});
     snd('gurleme',.8,1.9,x);snd('bomba',.4,2,x);}
-  S.spT[k]=SP[k].cd;S.spell=null;ui(true);
+  S.cast[k]=1;S.spT[k]=SP[k].cd;S.spell=null;ui(true);
 }
 /* lav seddin önünde birikir (yol üzerindeki ilerlemesi durur) */
 function damHold(e,d0){
