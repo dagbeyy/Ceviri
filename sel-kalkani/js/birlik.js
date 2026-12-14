@@ -88,7 +88,7 @@ function addMon(k,x,y,n,o){
   const d=MD[k],m=monMul(n);
   const hy=S.houses.length?S.houses[Math.random()*S.houses.length|0].y:EY;
   const u=newUnit(k,x,y,Object.assign({mon:1,n,hp:d.hp*m*DIFF().hp,max:d.hp*m*DIFF().hp,dmg:d.dmg*Math.pow(1.04,n-1),st:'walk',slow:1,slowT:0,frzT:0,gy:hy,d:-1e4,under:!!d.proc,up:0},o));
-  S.mons.push(u);return u;
+  S.mons.push(u);seeEnc(k);return u;
 }
 /* sonsuz modda 20. dalgadan sonra canavarlar daha hızlı güçlenir */
 const monMul=n=>Math.pow(1.08,Math.min(n,MAXW)-1)*Math.pow(1.13,Math.max(0,n-MAXW));

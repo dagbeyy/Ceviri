@@ -112,7 +112,7 @@ $('zin').onclick=()=>zoomBy(1.5);$('zout').onclick=()=>zoomBy(1/1.5);$('zfit').o
 chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)pick(b.dataset.k);});
 $('next').onclick=startWave;
 $('fix').onclick=repairAll;
-$('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
+$('spd').onclick=()=>{S.speed=S.speed%4+1;ui();};
 $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});

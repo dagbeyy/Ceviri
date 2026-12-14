@@ -9,7 +9,7 @@ function loop(now){
   const ts=S.slow>0?.3:1;S.slow=Math.max(0,(S.slow||0)-dt);
   if(S.started&&!S.paused&&!S.over)for(let i=0;i<S.speed;i++){step(dt*ts);if(S.over)break;}
   else if(!S.paused){S.t+=dt;stepAnimals(dt);menuTick(dt);}
-  miniTick(dt);draw();ui();auTick();
+  miniTick(dt);prevTick(dt);draw();ui();auTick();
   chips.children[2].icon();
   requestAnimationFrame(loop);
 }

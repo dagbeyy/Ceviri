@@ -87,7 +87,7 @@ function addX(){const i=$('info');i.insertAdjacentHTML('afterbegin','<button cla
   i.classList.toggle('more',infoMore);$('pi').classList.toggle('on',infoMore);
   $('pi').onclick=()=>{infoMore=!infoMore;try{localStorage.setItem('magmaAyrinti',infoMore?'1':'0')}catch(e){}i.classList.toggle('more',infoMore);$('pi').classList.toggle('on',infoMore);};}
 function drawMaps(){
-  contBtn();achList();menuExtra();
+  contBtn();achList();menuExtra();encList();
   const box=$('maps');
   if(!mapOpen(pickMap))pickMap=0;
   box.innerHTML=MAPS.map((m,i)=>{const op=mapOpen(i),n=starsOf(i,RUN.diff);return`<button class="map${i===pickMap?' on':''}${op?'':' lock'}" data-i="${i}"><canvas width="192" height="120"></canvas><b>${op?'':'🔒 '}${m.ad}</b><em class="st">${[1,2,3].map(k=>k<=n?'★':'☆').join('')}</em><small>${op?m.zor+' · Rekor: '+(getBest(i)?'dalga '+getBest(i)+(getScore(i)?' · '+getScore(i)+' puan':''):'yok'):'Önceki haritayı kazan'}</small></button>`;}).join('');

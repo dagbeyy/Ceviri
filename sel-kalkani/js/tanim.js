@@ -85,7 +85,7 @@ try{pickMap=Math.min(MAPS.length-1,+localStorage.getItem('magmaHarita')||0)}catc
 function reset(){
   best=getBest(MAP);
   S={gold:MAPS[MAP].gold+90,units:[],mons:[],bolts:[],box:null,ordLine:null,lives:20,wave:0,towers:[],enemies:[],shots:[],parts:[],drops:[],wets:[],spawns:[],t:0,speed:1,paused:false,
-     over:false,started:false,endless:false,kills:0,maxL:20,tdm:{},lavaK:0,bld:{},plots:{},villP:false,trades:0,diverted:0,cast:{},zap5:false,villLost:false,nightKills:0,won:false,rain:0,tod:.08,rainWin:false,wood:30,stone:10,vill:[],vT:VREV,chans:[],selC:null,chanMode:false,dams:[],storms:[],zaps:[],spT:{buz:0,toprak:0,yildirim:0},spell:null,flash:0,quarries:[],sel:null,build:null,walls:[],selW:null,wallMode:false,heroLv:0,heroT:0,perks:{},heroPick:0,howlT:0,heroDead:0,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
+     over:false,started:false,endless:false,kills:0,maxL:20,tdm:{},lavaK:0,meteors:[],ev:null,autoT:null,bld:{},plots:{},villP:false,trades:0,diverted:0,cast:{},zap5:false,villLost:false,nightKills:0,won:false,rain:0,tod:.08,rainWin:false,wood:30,stone:10,vill:[],vT:VREV,chans:[],selC:null,chanMode:false,dams:[],storms:[],zaps:[],spT:{buz:0,toprak:0,yildirim:0},spell:null,flash:0,quarries:[],sel:null,build:null,walls:[],selW:null,wallMode:false,heroLv:0,heroT:0,perks:{},heroPick:0,howlT:0,heroDead:0,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
   ER.fill(0);WET.fill(0);WW.fill(0);E.clearRect(0,0,W,H);
   S.houses=HOUSES.map(([x,y,c])=>({x:x*T,y:y*T,c,fire:0,burnt:0,lit:0}));
   S.slots=wallSlots();
@@ -115,6 +115,7 @@ function spawn(k,n,d,mul){
     for(let q=0;q<m;q++,j++){const o=j*5;ps[o]=u+(crust?(Math.random()-.5)*14:0);ps[o+1]=Math.max(-1,Math.min(1,v+(crust?(Math.random()-.5)*.25:0)));
       ps[o+2]=Math.random()*6.28;ps[o+3]=rel;ps[o+4]=crust?1:0;}
   }
+  seeEnc(k);
   S.enemies.push({k,n,d,x:p[0],y:p[1],hp,max:hp,slowT:0,slow:1,frzT:0,ci,dead:false,ps});
   if(k==='tsunami'&&!d)snd('gurleme',.9,.8,0);
 }

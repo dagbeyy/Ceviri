@@ -125,10 +125,10 @@ function step(dt){
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
   stepUnits(dt);stepMons(dt);
-  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);stepSpells(dt);stepChans(dt);stepVill(dt);stepWeather(dt);stepBoss(dt);if(isMod('gece'))S.tod=.75;
+  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);stepSpells(dt);stepChans(dt);stepVill(dt);stepWeather(dt);stepBoss(dt);stepEvents(dt);if(isMod('gece'))S.tod=.75;
   if(S.lives<=0){S.lives=0;end(false);return;}
   if(S.active&&!S.spawns.length&&!S.enemies.length&&!S.mons.length){
-    S.active=false;const b=(20+S.wave*3)*(isMod('fakir')?2:1);S.gold+=b;if(S.rain>0)S.rainWin=true;saveGame();
+    S.active=false;const b=(20+S.wave*3)*(isMod('fakir')?2:1);S.gold+=b;if(S.rain>0)S.rainWin=true;saveGame();if(S.wave<MAXW||S.endless)rollEventClear();
     if(S.wave>best&&!S.daily){best=S.wave;setBest(MAP,best);}
     if(S.wave>=MAXW&&!S.endless){end(true);return;}
     if(S.endless&&S.wave%5===0){S.lives=Math.min(S.maxL,S.lives+2);toast('Sonsuz mod: dalga '+S.wave+' geride! +'+b+' altın, köy +2 can');snd('zafer',.45);return;}

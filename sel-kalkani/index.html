@@ -37,6 +37,8 @@
   </div>
 </div>
 <div class="zoom" id="zoom"><button class="b" id="zin" title="Yakınlaştır (+)" aria-label="Yakınlaştır">+</button><button class="b" id="zout" title="Uzaklaştır (-)" aria-label="Uzaklaştır">&minus;</button><button class="b" id="zfit" title="Haritayı ortala (0)" aria-label="Haritayı ortala">&#x2922;</button></div>
+<div id="prev" hidden><span id="prevT">Sıradaki</span><div id="prevL"></div><button class="b" id="autoB" title="Dalga bitince sıradaki kendiliğinden başlasın">Oto</button></div>
+<div id="card" class="card" hidden></div>
 <div id="boss" hidden><b id="bossN">Lav Titanı</b><i><s id="bossF"></s></i></div>
 <div class="panel" id="info" hidden></div>
 <canvas id="mini" hidden aria-label="Küçük harita: dokununca kamera oraya gider"></canvas>
@@ -68,6 +70,8 @@
       <li><b>Kampanya</b>: bir haritayı kazanınca sonraki açılır. Kalan köy canına göre 1-3 <b>yıldız</b> kazanırsın; yıldızlarla <b>Yıldız dükkânı</b>ndan kalıcı yükseltme al. <b>Zorluk</b> (Kolay, Normal, Zor) ve <b>kahraman</b> (Kurt Binicisi ya da Buz Büyücüsü) menüden seçilir.</li>
       <li><b>Günlük meydan okuma</b>: her gün herkese aynı harita ve aynı özel kural, 12 dalga.</li>
       <li>3. seviyedeki temel taret ya <b>uzmanlaşır</b> (iki yoldan biri) ya da komşusuyla <b>evrimleşir</b>.</li>
+      <li>Sağ üstte <b>sıradaki dalga</b> görünür; <b>Oto</b> açıkken dalga bitince sıradaki 3 sn sonra kendiliğinden başlar. Hız düğmesi 4x'e kadar çıkar.</li>
+      <li>Ara sıra <b>olaylar</b> olur: meteor düşer, heyelan lav yolunu keser, tüccar kervanı takas önerir, göçmenler köye katılır. İlk kez gördüğün düşman <b>ansiklopediye</b> eklenir.</li>
       <li>20 dalgayı geçince <b>sonsuz mod</b>a devam edebilirsin; rekorun her harita için kaydedilir.</li>
       <li><b>Orman</b> askerlerine siper olur: daha az hasar alırlar, canavarlar onları geç fark eder, ilk vuruş <b>pusu</b> olur (2 kat). Ormandaki okçu daha uzağa atar, canavarlar ormanda yavaşlar.</li>
       <li>Canavar öldüren asker <b>terfi eder</b>: Onbaşı, Çavuş, Yüzbaşı, Komutan. Her rütbe daha güçlüdür.</li>
@@ -83,6 +87,7 @@
     <button class="b go" id="ovE" hidden>Sonsuz moda devam ▶</button></div>
     <div class="daily"><p id="dailyP"></p><button class="b" id="ovG">📅 Günlük meydan okuma</button></div>
     <details id="ovY"><summary id="shopS">⭐ Yıldız dükkânı</summary><div class="shopl" id="shopL"></div></details>
+    <details id="ovN"><summary id="encS">📖 Ansiklopedi</summary><div class="encl" id="encL"></div></details>
     <details id="ovA"><summary id="achS">🏆 Başarımlar</summary><div class="achl" id="achL"></div></details>
   </div>
 </div>
@@ -108,6 +113,7 @@
 <script src="js/sivi.js"></script>
 <script src="js/arayuz.js"></script>
 <script src="js/sefer.js"></script>
+<script src="js/olay.js"></script>
 <script src="js/kamera.js"></script>
 <script src="js/mini.js"></script>
 <script src="js/cila.js"></script>
