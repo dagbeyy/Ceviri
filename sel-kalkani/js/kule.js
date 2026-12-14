@@ -17,7 +17,7 @@ function step(dt){
     if(e.dead)continue;
     e.slowT-=dt;e.frzT-=dt;
     const f=e.frzT>0?0:e.slowT>0?e.slow:1;
-    e.d+=ED[e.k].sp*T*f*dt;
+    const d0=e.d;e.d+=ED[e.k].sp*T*f*dt;damHold(e,d0);chanDivert(e,d0);if(e.dead)continue;
     {const ps=e.ps,hl=EV[e.k][1],mv=ED[e.k].sp*T*f*dt*.7;
      for(let j=0;j<ps.length;j+=5){ps[j]+=mv*ps[j+3];if(ps[j]>hl){ps[j]-=2*hl;const v=Math.random()+Math.random()-1;ps[j+1]=v;ps[j+3]=.35+.85*(1-v*v)+Math.random()*.15;}}}
     const p=posAt(e.d);e.x=p[0];e.y=p[1];
@@ -120,21 +120,26 @@ function step(dt){
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
   stepUnits(dt);stepMons(dt);
-  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);
+  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);stepSpells(dt);stepChans(dt);stepVill(dt);
   if(S.lives<=0){S.lives=0;end(false);return;}
   if(S.active&&!S.spawns.length&&!S.enemies.length&&!S.mons.length){
     S.active=false;const b=20+S.wave*3;S.gold+=b;
     if(S.wave>best){best=S.wave;setBest(MAP,best);}
-    if(S.wave>=MAXW){end(true);return;}
+    if(S.wave>=MAXW&&!S.endless){end(true);return;}
+    if(S.endless&&S.wave%5===0){S.lives=Math.min(20,S.lives+2);toast('Sonsuz mod: dalga '+S.wave+' geride! +'+b+' altın, köy +2 can');snd('zafer',.45);return;}
     toast('Dalga '+S.wave+' durduruldu! +'+b+' altın');snd('zafer',.45);
   }
 }
+const score=()=>S.wave*100+(S.kills||0)*5+S.lives*10;
 function end(win){
   S.over=true;snd(win?'zafer':'gurleme',.8,win?.9:.7);
   if(S.wave>best){best=S.wave;setBest(MAP,best);}
-  $('ovT').textContent=win?'Köy kurtarıldı!':'Köy lavlar altında kaldı';
-  $('ovP').textContent=win?'20 dalga magmanın hepsini durdurdun. Köy taş gibi soğuk ve güvende.':'Dalga '+S.wave+' köyü bastı. En iyi sonucun: dalga '+best+'. Buzla yavaşlat, suyla soğut, yeniden dene!';
-  $('ovL').hidden=true;drawMaps();
+  const sc=score(),old=getScore(MAP),rec=sc>old;if(rec)setScore(MAP,sc);
+  const ps=' Puan: '+sc+(rec?' (yeni rekor!)':' (rekor: '+old+')');
+  $('ovT').textContent=win?'Köy kurtarıldı!':S.endless?'Sonsuz mod bitti':'Köy lavlar altında kaldı';
+  $('ovP').textContent=(win?'20 dalga magmanın hepsini durdurdun. Köy taş gibi soğuk ve güvende. İstersen sonsuz moda devam et: canavarlar her dalgada daha da güçlenir.':S.endless?'Sonsuz modda dalga '+S.wave+'\'e kadar dayandın. En iyi sonucun: dalga '+best+'.':'Dalga '+S.wave+' köyü bastı. En iyi sonucun: dalga '+best+'. Buzla yavaşlat, suyla soğut, yeniden dene!')+ps;
+  $('ovE').hidden=!win;
+  $('ovD').hidden=true;drawMaps();
   $('ovB').textContent='Tekrar oyna';
   $('ov').hidden=false;ui(true);
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Magma Kalkanı</title>
-<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Beş farklı haritada gerçekçi lav yılan gibi kıvrılan yollardan köye akar, virajlarda sıçrar ve kenarlardaki çimenleri yakar; yanan çimenler yakındaki taretlere zarar verir ve oyuncu onları altınla onarır. Oyuncu buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurar, yükseltir ve vuracakları bölgeyi seçer. Ormandan çıkan lav canavarlarına (lav cini, lav golemi, ateş büyücüsü) karşı şövalye, okçu ve barbar askerleri strateji oyunu gibi seçip sürükleyerek yönetirsin.">
+<meta name="claude:search" content="Magma Kalkanı, köyü volkandan akan magmadan korumak için oynanan tam ekran bir kule savunma (tower defense) oyunu. Beş farklı haritada gerçekçi lav yılan gibi kıvrılan yollardan köye akar, virajlarda sıçrar ve kenarlardaki çimenleri yakar; yanan çimenler yakındaki taretlere zarar verir ve oyuncu onları altınla onarır. Oyuncu buz, su püskürten su tareti, rüzgar ve buz bombası taretleri kurar, yükseltir ve vuracakları bölgeyi seçer. Ormandan çıkan lav canavarlarına (lav cini, lav golemi, ateş büyücüsü) karşı şövalye, okçu ve barbar askerleri strateji oyunu gibi seçip sürükleyerek yönetirsin. Kurda binen kahraman, ev önü setleri, odun ve taş toplayan köylüler, büyüler, lavı saptıran kanallar ve sonsuz mod da var.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/oyun.css">
@@ -20,6 +20,8 @@
   <div class="stats">
     <div class="stat" id="lv"><span>Köy</span><b id="lives">20</b></div>
     <div class="stat" id="gd"><span>Altın</span><b id="gold">0</b></div>
+    <div class="stat res" title="Odun: köylüler ormandan getirir"><span>Odun</span><b><i class="ri wood"></i><em id="wood">0</em></b></div>
+    <div class="stat res" title="Taş: köylüler taş ocağından, kanallar soğuyan lavdan getirir"><span>Taş</span><b><i class="ri stone"></i><em id="stone">0</em></b></div>
     <div class="stat"><span>Asker</span><b id="ucount">0</b></div>
     <div class="stat"><span>Dalga</span><b id="wave">0/20</b></div>
   </div>
@@ -42,24 +44,31 @@
   <div>
     <h2 id="ovT">Volkan patladı!</h2>
     <p id="ovP">Magma kanal boyunca köye akıyor. Köşelerde sıçrıyor, geçtiği yerleri yakıyor: önce otlar kurur, sonra toprak kömürleşir, en sonunda kül olur.</p>
+    <details id="ovD"><summary>Nasıl oynanır?</summary>
     <ul id="ovL">
       <li>Üstteki kutulardan bir taret seç, çimenlere dokunup kur.</li>
       <li>Kurduğun tarete dokun: yükselt, sat ya da <b>Hedef bölgesi</b> ile vuracağı yeri haritada seç.</li>
       <li>Buz magmayı soğutup yavaşlatır, su tareti su püskürtür, rüzgar geri üfler, buz bombası alanı dondurur. Yavaşlamış magmaya su 2 kat vurur.</li>
       <li>Yanan çimenler ve sıçrayan lav yakındaki taretlere zarar verir. Hasarlı taret yavaşlar, tamamen yanınca durur: altınla <b>onar</b>.</li>
       <li>Lav köye ulaşırsa <b>evler alev alır</b> ve yanıp kömürleşir.</li>
-      <li><b>Lav canavarları</b> ormandan çıkıp köye yürür, yolda askerlerine ve taretlerine saldırır. Üstteki asker kutularından <b>şövalye, okçu, barbar</b> çağır.</li>
+      <li><b>Lav canavarları</b> ormandan çıkıp köye yürür, yolda askerlerine ve taretlerine saldırır. Üstteki yeşil kutulardan <b>şövalye, okçu, barbar, mızrakçı, rahibe</b> (iyileştirir) ya da <b>top arabası</b> çağır. Dikkat: <b>ateş yarasaları</b> setlerin üstünden uçar, <b>lav solucanı</b> toprağın altından gelir, <b>magma balçığı</b> ölünce ikiye bölünür.</li>
       <li>Askere dokunup seç (çift dokunuş: o türün hepsi), sonra haritada gideceği yere ya da saldıracağı canavara dokun. <b>Basılı tutup sürükle</b> ya da <b>Shift + sürükle</b>: kutuyla seç. Seçili askerden sürükleyerek de yön verebilirsin. <b>Sabit dur</b> (H) ile askerler yerinden ayrılmadan nöbet tutar.</li>
-      <li><b>Kurt Binicisi</b> (8): kurda binen baltalı kahramanın. Altınla 5 seviyeye kadar geliştir; 2. seviyede <b>Uluma</b> (E) çevredeki canavarları dondurur, askerleri iyileştirir. Düşerse 30 sn sonra geri döner.</li>
+      <li><b>Kurt Binicisi</b> (8): kurda binen baltalı kahramanın. Altınla 5 seviyeye kadar geliştir, her seviyede iki <b>yetenekten</b> birini seç; <b>Uluma</b> (E) çevredeki canavarları dondurur, askerleri iyileştirir. Düşerse 30 sn sonra geri döner.</li>
       <li><b>Set</b> (9): evlerin önüne ahşap çit çek, sonra taş duvara ve dikenli kale duvarına geliştir. Canavarlar seti kırmadan eve geçemez; lav girişindeki set köye ulaşan lavı karşılar.</li>
+      <li><b>Köylüler</b> ormandan <b>odun</b>, taş ocağından <b>taş</b> getirir; setler odun ve taşla yapılır. Canavar ya da lav yaklaşınca evlere kaçarlar, onları koru.</li>
+      <li>Soldaki <b>büyüler</b> (G, J, K) altın istemez: buz yağmuru, yolu kesen toprak seddi ve sıçrayan yıldırım.</li>
+      <li><b>Lav kanalı</b> (O): yolun yanına kazılır, geçen magmanın bir kısmını çukura saptırır; soğuyan lav taş verir.</li>
+      <li>20 dalgayı geçince <b>sonsuz mod</b>a devam edebilirsin; rekorun her harita için kaydedilir.</li>
       <li><b>Orman</b> askerlerine siper olur: daha az hasar alırlar, canavarlar onları geç fark eder, ilk vuruş <b>pusu</b> olur (2 kat). Ormandaki okçu daha uzağa atar, canavarlar ormanda yavaşlar.</li>
       <li>Canavar öldüren asker <b>terfi eder</b>: Onbaşı, Çavuş, Yüzbaşı, Komutan. Her rütbe daha güçlüdür.</li>
       <li>Sağ alttaki <b>küçük haritaya</b> dokunarak oraya git. Köy tehlikedeyse üstte çıkan uyarıya dokun.</li>
       <li>Yan yana iki <b>3. seviye</b> taret <b>birleşip evrimleşir</b>: 10 farklı güçlü taret formu var.</li>
       <li>Haritayı <b>sürükleyerek</b> kaydır, fare tekerleği, iki parmak ya da sağdaki <b>+ / −</b> ile yakınlaştır. Çevrede kurtlar, ayılar ve kuşlar dolaşıyor.</li>
     </ul>
+    </details>
     <div class="maps" id="maps"></div>
     <button class="b go" id="ovB">Oyuna başla</button>
+    <button class="b go" id="ovE" hidden>Sonsuz moda devam ▶</button>
   </div>
 </div>
 </div>
@@ -73,10 +82,14 @@
 <script src="js/birlik.js"></script>
 <script src="js/kahraman.js"></script>
 <script src="js/set.js"></script>
+<script src="js/buyu.js"></script>
+<script src="js/kanal.js"></script>
+<script src="js/koy.js"></script>
 <script src="js/sivi.js"></script>
 <script src="js/arayuz.js"></script>
 <script src="js/kamera.js"></script>
 <script src="js/mini.js"></script>
+<script src="js/cila.js"></script>
 <script src="js/ana.js"></script>
 </body>
 </html>

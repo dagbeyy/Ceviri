@@ -4,34 +4,37 @@ const chips=$('chips');
 chips.innerHTML=KEYS.map((k,i)=>`<button class="chip" data-k="${k}" title="${TD[k].ad}, ${TD[k].cost} altın (${i+1})" aria-label="${TD[k].ad}"><kbd>${i+1}</kbd><canvas width="76" height="76"></canvas><small>${TD[k].cost}</small></button>`).join('');
 for(const b of chips.children){const g=b.querySelector('canvas').getContext('2d');g.scale(1.45,1.45);b.icon=()=>{g.clearRect(0,0,60,60);drawTower(g,26,24,b.dataset.k,1,-.6,performance.now()/400,0);};b.icon();}
 const uchips=$('uchips');
-uchips.innerHTML=UKEYS.map((k,i)=>`<button class="chip" data-u="${k}" title="${UD[k].ad}, ${UD[k].cost} altın (${i+5})" aria-label="${UD[k].ad} çağır"><kbd>${i+5}</kbd><canvas width="88" height="88"></canvas><small>${UD[k].cost}</small></button>`).join('');
+uchips.innerHTML=UKEYS.map((k,i)=>`<button class="chip" data-u="${k}" title="${UD[k].ad}, ${UD[k].cost} altın (${UKB[i]})" aria-label="${UD[k].ad} çağır"><kbd>${UKB[i]}</kbd><canvas width="88" height="88"></canvas><small>${UD[k].cost}</small></button>`).join('');
 for(const b of uchips.children){const k=b.dataset.u,g=b.querySelector('canvas').getContext('2d');
   b.icon=()=>{if(!ok('b_'+k))return false;g.clearRect(0,0,88,88);g.drawImage(IMG['b_'+k],0,0,96,96,-4,0,96,96);return true;};
   if(!b.icon())IMG['b_'+k].addEventListener('load',b.icon);}
 uchips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)buyUnit(b.dataset.u);});
 /* kahraman ve set kutuları */
 const xchips=$('xchips');
-xchips.innerHTML=`<button class="chip" id="chH" title="Kurt Binicisi, ${UD.kahraman.cost} altın (8)" aria-label="Kurt Binicisi"><kbd>8</kbd><canvas width="88" height="88"></canvas><small id="chHs">${UD.kahraman.cost}</small></button><button class="chip" id="chW" title="Set çek, ${WD[1].cost} altın (9)" aria-label="Set çek"><kbd>9</kbd><canvas width="88" height="88"></canvas><small>${WD[1].cost}</small></button>`;
+xchips.innerHTML=`<button class="chip" id="chH" title="Kurt Binicisi, ${UD.kahraman.cost} altın (8)" aria-label="Kurt Binicisi"><kbd>8</kbd><canvas width="88" height="88"></canvas><small id="chHs">${UD.kahraman.cost}</small></button><button class="chip" id="chW" title="Set çek, ${WD[1].cost} altın (9)" aria-label="Set çek"><kbd>9</kbd><canvas width="88" height="88"></canvas><small>${WD[1].cost}</small></button><button class="chip" id="chC" title="Lav kanalı kaz, ${CD[1].cost} altın (O)" aria-label="Lav kanalı"><kbd>O</kbd><canvas width="88" height="88"></canvas><small>${CD[1].cost}</small></button>`;
 {const hc=$('chH').querySelector('canvas').getContext('2d'),wc=$('chW').querySelector('canvas').getContext('2d');
  const hi=()=>{if(!SHEET.kahraman)return setTimeout(hi,300);hc.clearRect(0,0,88,88);hc.drawImage(SHEET.kahraman,0,128*4*1,128,128,-14,-12,116,116);};hi();
  const wi=()=>{if(!ok('b_set'))return setTimeout(wi,300);wc.clearRect(0,0,88,88);wc.drawImage(IMG.b_set,256,40,128,170,8,2,72,96);};wi();}
-$('chH').onclick=heroBtn;$('chW').onclick=wallMode;
+$('chH').onclick=heroBtn;$('chW').onclick=wallMode;$('chC').onclick=chanMode;
+{const g=$('chC').querySelector('canvas').getContext('2d');g.translate(44,48);g.lineCap='round';g.strokeStyle='#3b2a1e';g.lineWidth=14;g.beginPath();g.moveTo(-34,-22);g.lineTo(8,6);g.stroke();g.strokeStyle='#ff7a1a';g.lineWidth=6;g.stroke();
+ g.fillStyle='#5d5048';g.beginPath();g.ellipse(14,12,24,17,0,0,6.28);g.fill();g.fillStyle='#ff8a2a';g.beginPath();g.ellipse(14,12,17,11,0,0,6.28);g.fill();g.fillStyle='#ffd34d';g.beginPath();g.ellipse(10,9,7,4,0,0,6.28);g.fill();}
 const cache={};
 function set(id,v){if(cache[id]!==v){cache[id]=v;$(id).textContent=v;}}
 function ui(full){
-  set('lives',String(S.lives));set('gold',String(Math.floor(S.gold)));set('wave',S.wave+'/'+MAXW);
+  set('lives',String(S.lives));set('gold',String(Math.floor(S.gold)));set('wave',S.wave+(S.endless?' / ∞':'/'+MAXW));
   for(const b of chips.children){b.classList.toggle('on',S.build===b.dataset.k);b.classList.toggle('poor',S.gold<TD[b.dataset.k].cost);}
   const alive=S.units.filter(u=>!u.dead&&!u.hero),su=S.units.filter(u=>!u.dead&&u.sel);
   {const h=heroAlive();$('chH').classList.toggle('poor',!h&&(S.heroLv?true:S.gold<UD.kahraman.cost));$('chH').classList.toggle('on',!!(h&&h.sel));
-   set('chHs',h?'Sv '+S.heroLv:S.heroLv?Math.ceil(S.heroT)+' sn':String(UD.kahraman.cost));$('chW').classList.toggle('on',S.wallMode);$('chW').classList.toggle('poor',S.gold<WD[1].cost);}
+   set('chHs',h?'Sv '+S.heroLv:S.heroLv?Math.ceil(S.heroT)+' sn':String(UD.kahraman.cost));$('chW').classList.toggle('on',S.wallMode);$('chW').classList.toggle('poor',!canPay(WD[1]));$('chC').classList.toggle('on',S.chanMode);$('chC').classList.toggle('poor',S.gold<CD[1].cost||S.chans.length>=MAXC);}
+  set('wood',String(S.wood|0));set('stone',String(S.stone|0));spellUI();
   for(const b of uchips.children)b.classList.toggle('poor',S.gold<UD[b.dataset.u].cost||alive.length>=MAXU);
   set('ucount',alive.length+'/'+MAXU);
-  $('next').disabled=S.over||!S.started||S.wave>=MAXW;
+  $('next').disabled=S.over||!S.started||(S.wave>=MAXW&&!S.endless);
   set('next',S.active&&(S.enemies.length||S.mons.length)?'Sonraki dalga +15':'Dalgayı başlat');
   set('pause',S.paused?'Devam':'Duraklat');
   set('spd',S.speed+'x');
   {let c=0;for(const t of S.towers)c+=repCost(t);$('fix').hidden=!c;if(c)set('fix','Hepsini onar · '+c);}
-  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|w'+(S.selW?S.selW.lv+':'+Math.ceil(S.selW.hp/S.selW.max*20)+':'+(S.gold>=wallRep(S.selW))+(WD[S.selW.lv+1]?S.gold>=WD[S.selW.lv+1].cost:''):'')+S.wallMode+'|h'+S.heroLv+':'+Math.ceil(S.howlT||0)+':'+(S.heroLv<HMAX&&S.gold>=HUP[S.heroLv])+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+(u.wood?'w':'')+(u.kills||0)+Math.ceil(u.hp/u.max*10)).join('');
+  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|w'+(S.selW?S.selW.lv+':'+Math.ceil(S.selW.hp/S.selW.max*20)+':'+(S.gold>=wallRep(S.selW))+(WD[S.selW.lv+1]?canPay(WD[S.selW.lv+1]):''):'')+'|c'+(S.selC?S.chans.indexOf(S.selC)+':'+S.selC.lv+':'+Math.round(S.selC.fill/20)+(CD[S.selC.lv+1]?S.gold>=CD[S.selC.lv+1].cost:''):'')+S.chanMode+'|s'+S.spell+S.wallMode+'|h'+S.heroLv+':'+S.heroPick+':'+Math.ceil(S.howlT||0)+':'+(S.heroLv<HMAX&&S.gold>=HUP[S.heroLv])+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+(u.wood?'w':'')+(u.kills||0)+Math.ceil(u.hp/u.max*10)).join('');
   if(!full&&cache.info===key)return;cache.info=key;
   const info=$('info');
   if(S.sel){
@@ -48,7 +51,10 @@ function ui(full){
     if(t.aim)$('clrB').onclick=()=>{t.aim=null;S.aiming=null;ui(true);};
     addX();info.hidden=false;
   }else if(S.selW){info.innerHTML=wallPanel();wallBind();addX();info.hidden=false;
-  }else if(S.wallMode){info.innerHTML=`<h3>Set çek · ${WD[1].cost} altın</h3><p>Köyün önündeki sarı kesikli yerlerden birine dokun. Canavarlar seti kırmadan o eve geçemez; lav girişindeki set köye ulaşan lavı karşılar.</p><p style="margin:0">Sonra sete dokunup taş duvara ve kale duvarına geliştirebilirsin.</p>`;addX();info.hidden=false;
+  }else if(S.selC){info.innerHTML=chanPanel();chanBind();addX();info.hidden=false;
+  }else if(S.chanMode){info.innerHTML=`<h3>Lav kanalı · ${CD[1].cost} altın</h3><p>Lav yolunun 1-2 kare yanındaki turuncu kesikli karelerden birine dokun. Kanal, geçen magmanın bir kısmını yandaki çukura saptırır.</p><p style="margin:0">Çukurdaki lav soğudukça taş verir. En fazla ${MAXC} kanal.</p>`;addX();info.hidden=false;
+  }else if(S.spell){const d=SP[S.spell];info.innerHTML=`<h3>${d.ic} ${d.ad}</h3><p>${d.desc}</p><p style="margin:0">Vazgeçmek için düğmeye tekrar dokun.</p>`;addX();info.hidden=false;
+  }else if(S.wallMode){info.innerHTML=`<h3>Set çek · ${costTxt(WD[1])}</h3><p>Köyün önündeki sarı kesikli yerlerden birine dokun. Canavarlar seti kırmadan o eve geçemez; lav girişindeki set köye ulaşan lavı karşılar.</p><p style="margin:0">Sonra sete dokunup taş duvara ve kale duvarına geliştirebilirsin.</p>`;addX();info.hidden=false;
   }else if(S.build){
     const d=TD[S.build];
     info.innerHTML=`<h3>${d.ad} · ${d.cost} altın</h3><p>${d.desc}</p><p style="margin:0">Kurmak için çimenlere dokun. Vazgeçmek için kutuya tekrar dokun ya da <kbd>Esc</kbd>.</p>`;
@@ -68,7 +74,7 @@ function ui(full){
 function addX(){const i=$('info');i.insertAdjacentHTML('afterbegin','<button class="x" id="px" aria-label="Kapat">×</button>');$('px').onclick=clearSel;}
 function drawMaps(){
   const box=$('maps');
-  box.innerHTML=MAPS.map((m,i)=>`<button class="map${i===pickMap?' on':''}" data-i="${i}"><canvas width="192" height="120"></canvas><b>${m.ad}</b><small>${m.zor} · Rekor: ${getBest(i)?'dalga '+getBest(i):'yok'}</small></button>`).join('');
+  box.innerHTML=MAPS.map((m,i)=>`<button class="map${i===pickMap?' on':''}" data-i="${i}"><canvas width="192" height="120"></canvas><b>${m.ad}</b><small>${m.zor} · Rekor: ${getBest(i)?'dalga '+getBest(i)+(getScore(i)?' · '+getScore(i)+' puan':''):'yok'}</small></button>`).join('');
   [...box.children].forEach((b,i)=>{
     const g=b.querySelector('canvas').getContext('2d'),k=192/W,P=spline(MAPS[i].cp),cp=MAPS[i].cp;
     g.fillStyle='#58a646';g.fillRect(0,0,192,120);
@@ -106,8 +112,8 @@ function merge(a,b){
   ui(true);
 }
 function aimMode(){if(!S.sel)return;S.merging=null;S.aiming=S.aiming?null:S.sel;if(S.aiming)toast('Vurulacak bölgeye dokun');ui(true);}
-function pick(k){S.build=S.build===k?null:k;S.sel=null;S.selW=null;S.wallMode=false;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
-function clearSel(){for(const u of S.units)u.sel=false;S.selW=null;S.wallMode=false;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
+function pick(k){S.build=S.build===k?null:k;S.sel=null;S.selW=null;S.wallMode=false;S.selC=null;S.chanMode=false;S.spell=null;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
+function clearSel(){for(const u of S.units)u.sel=false;S.selW=null;S.wallMode=false;S.selC=null;S.chanMode=false;S.spell=null;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
 
 /* telefon dik tutulunca oyun 90° döndürülür (ROT): dokunma noktası oyunun kendi koordinatına çevrilir */
 let ROT=false;

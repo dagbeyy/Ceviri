@@ -61,7 +61,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .evo b{color:var(--gold)}
 #toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#0b2f4ae6;padding:6px 14px;border-radius:10px;font-weight:800;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:3}
 #toast.on{opacity:1}
-.ov{position:fixed;inset:0;display:grid;place-items:center;background:#0b2f4acc;padding:16px;text-align:center;overflow:auto;z-index:4}
+.ov{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 55%,#0b2f4ad0 25%,#0b2f4a70 70%,#0b2f4a30);padding:16px;text-align:center;overflow:auto;z-index:4}
 .ov[hidden]{display:none}
 .ov>div{max-width:760px;width:100%}
 .maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 14px}
@@ -118,3 +118,35 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .panel .hero b{color:var(--gold);font:800 14px Nunito,sans-serif}
 .panel .hero span{color:var(--mute);font-size:12px}
 .panel .hero+.btns{margin-bottom:6px}
+#ovE{margin-left:8px;background:linear-gradient(#b05cff,#7a3cd6);color:#fff}
+.panel .pick{margin:6px 0 4px;font-weight:800;color:#bfefff}
+.panel .perks button{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;padding:5px 9px;text-align:left;flex:1}
+.panel .perks small{font-weight:600;font-size:11px;opacity:.85}
+
+.stat.res b{display:flex;align-items:center;gap:4px}.stat.res em{font-style:normal}
+.ri{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.ri.wood{background:repeating-linear-gradient(90deg,#a0703a 0 3px,#7a5028 3px 5px);box-shadow:inset 0 0 0 1px #4a2e14}
+.ri.stone{background:radial-gradient(circle at 35% 35%,#d8d4cc,#8a847c 60%,#5a554f);border-radius:50%}
+.spells{position:fixed;left:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:2}
+.spell{position:relative;width:54px;height:54px;border-radius:50%;border:2px solid #ffffff44;background:radial-gradient(circle at 40% 35%,#3a5a8a,#162b4a);color:#fff;cursor:pointer;display:grid;place-items:center;padding:0;overflow:hidden;box-shadow:0 2px 8px #0007}
+.spell i{font-style:normal;font-size:22px;line-height:1;margin-top:-8px}
+.spell small{position:absolute;bottom:5px;left:0;right:0;font:800 9px Nunito,sans-serif;color:#cfe6ff}
+.spell kbd{position:absolute;top:2px;right:8px;font:800 9px Nunito;color:#ffffffaa}
+.spell::after{content:'';position:absolute;inset:0;background:conic-gradient(#000a var(--p,0%),transparent 0);pointer-events:none}
+.spell.cd i{opacity:.5}.spell.cd kbd{color:#ffd34d;font-size:12px;top:14px;right:0;left:0;text-align:center;z-index:1}
+.spell.on{border-color:#ffd34d;box-shadow:0 0 0 3px #ffd34d66}
+#app.cmp .spells{left:4px;gap:5px}#app.cmp .spell{width:42px;height:42px}#app.cmp .spell i{font-size:17px;margin-top:-6px}#app.cmp .spell small{font-size:8px;bottom:3px}
+#app.cmp .stat.res{display:flex}
+
+.tut{position:fixed;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100% - 140px));padding:8px 10px 8px 12px;border-radius:14px;background:#0b2f4af2;border:2px solid #ffd34d;box-shadow:0 6px 20px #0008;color:#fff}
+.tut[hidden]{display:none}.tut p{margin:0;font-size:14px;line-height:1.3}.tut .n{font:800 12px Nunito;color:#ffd34d;flex:none}
+.tut .b{min-height:32px;font-size:13px;padding:0 10px;flex:none}
+.tut.pop{animation:tpop .35s ease-out}@keyframes tpop{from{transform:translate(-50%,-8px) scale(.94);opacity:0}to{transform:translateX(-50%);opacity:1}}
+#app.cmp .tut{padding:5px 8px;gap:6px}#app.cmp .tut p{font-size:11.5px}#app.cmp .tut .b{min-height:26px;font-size:11px}
+
+.ov details{margin:0 auto 12px;max-width:620px}.ov summary{cursor:pointer;font:800 15px Nunito,sans-serif;color:#ffd34d;padding:6px 12px;border-radius:10px;background:#ffffff14;display:inline-block;list-style:none}
+.ov summary::-webkit-details-marker{display:none}.ov summary::before{content:'▸ '}.ov details[open] summary::before{content:'▾ '}
+.ov details ul{margin-top:10px;max-height:46vh;overflow:auto}
+.ov>div{text-shadow:0 2px 8px #000a}
+.tut.away{display:none}
+.panel .perks button{white-space:normal;min-width:0}

@@ -76,6 +76,17 @@ Binici kurdun gövde kemiğine oturtuldu, eyer örtüsü eklendi; Idle, Gallop, 
 `set.webp`: Three.js ile modellenip render edildi. Dokular Poly Haven'dan (CC0, GitHub zuujis-cc0 kopyaları):
 bark_brown_02 (ahşap çit), defense_wall (taş duvar), castle_wall_varriation (kale duvarı).
 
+## Yeni birlikler, canavarlar ve köylüler (CC0)
+
+Quaternius modelleri (CC0, https://quaternius.com), GitHub kopyası electronstudio/rlzero (`examples/data/models`):
+- `birlik/mizrak.webp`: RPG Character Pack, Warrior (kılıç yerine mızrak ve kalkan eklendi)
+- `birlik/rahibe.webp`: RPG Character Pack, Cleric
+- `birlik/yarasa.webp`: Animated Monsters, Bat (ateş renklerine boyandı)
+- `birlik/balcik.webp`: Animated Monsters, Slime (lav dokusu giydirildi)
+- `birlik/koyluE.webp`, `birlik/koyluK.webp`: LowPoly Animated Characters, Worker_Male ve Worker_Female
+
+`birlik/top.webp` (top arabası) three.js ile kodla modellendi. Lav solucanı oyunda parça parça çiziliyor.
+
 Kenney ses paketleri (CC0): https://kenney.nl , GitHub kopyaları Boyquotes/kenney-rpg-audio-for-godot ve Boyquotes/kenney-impact-sounds-for-godot.
 
 Asıllar: https://ambientcg.com, https://polyhaven.com ve https://opengameart.org

@@ -66,14 +66,17 @@ function makeWave(n){
 let S,best=0,pickMap=0;
 const getBest=m=>{try{return +localStorage.getItem('magmaRekor'+m)||0}catch(e){return 0}};
 const setBest=(m,v)=>{try{localStorage.setItem('magmaRekor'+m,v)}catch(e){}};
+const getScore=m=>{try{return +localStorage.getItem('magmaPuan'+m)||0}catch(e){return 0}};
+const setScore=(m,v)=>{try{localStorage.setItem('magmaPuan'+m,v)}catch(e){}};
 try{pickMap=Math.min(MAPS.length-1,+localStorage.getItem('magmaHarita')||0)}catch(e){}
 function reset(){
   best=getBest(MAP);
   S={gold:MAPS[MAP].gold+90,units:[],mons:[],bolts:[],box:null,ordLine:null,lives:20,wave:0,towers:[],enemies:[],shots:[],parts:[],drops:[],wets:[],spawns:[],t:0,speed:1,paused:false,
-     over:false,started:false,sel:null,build:null,walls:[],selW:null,wallMode:false,heroLv:0,heroT:0,howlT:0,heroDead:0,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
+     over:false,started:false,endless:false,kills:0,wood:30,stone:10,vill:[],vT:VREV,chans:[],selC:null,chanMode:false,dams:[],storms:[],zaps:[],spT:{buz:0,toprak:0,yildirim:0},spell:null,flash:0,quarries:[],sel:null,build:null,walls:[],selW:null,wallMode:false,heroLv:0,heroT:0,perks:{},heroPick:0,howlT:0,heroDead:0,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
   ER.fill(0);WET.fill(0);WW.fill(0);E.clearRect(0,0,W,H);
   S.houses=HOUSES.map(([x,y,c])=>({x:x*T,y:y*T,c,fire:0,burnt:0,lit:0}));
   S.slots=wallSlots();
+  S.quarries=makeQuarries();for(let i=0;i<4;i++)addVill(S.houses[(i*5+3)%S.houses.length]);
   animalGrid();makeAnimals();
   /* başlangıçta köyü iki şövalye bekler */
   for(let i=0;i<2;i++){const u=newUnit('sovalye',W-T*2.4,H/2+(i?20:-20));u.a=Math.PI;S.units.push(u);}
@@ -85,7 +88,7 @@ function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clear
 function part(o){S.parts.push(Object.assign({vx:0,vy:0,life:.6,r:3,c:'#fff',t:'dot'},o,{max:o.life||.6}));}
 function txt(x,y,s,c){part({t:'text',x,y,vy:-30,life:.9,s,c});}
 const towerAt=(x,y)=>S.towers.find(t=>t.cx===x&&t.cy===y);
-const canBuild=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&!BLOCK.has(x+','+y)&&!FOREST.has(x+','+y)&&!towerAt(x,y);
+const canBuild=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&!BLOCK.has(x+','+y)&&!FOREST.has(x+','+y)&&!towerAt(x,y)&&!isQuarry(x,y)&&!S.chans.some(c=>c.cx===x&&c.cy===y);
 function circ(g,x,y,r){g.beginPath();g.arc(x,y,r,0,6.2832);g.fill();}
 
 function spawn(k,n,d,mul){

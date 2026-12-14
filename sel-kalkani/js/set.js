@@ -2,7 +2,7 @@
    1 Ahşap çit, 2 Taş duvar, 3 Dikenli kale duvarı. Canavarlar seti kırmadan eve geçemez;
    girişteki set köye ulaşan lavı kendisi karşılar (köy can kaybetmez, set hasar alır).
    Görseller: Poly Haven bark_brown_02, defense_wall, castle_wall_varriation dokularıyla three.js'te render edildi (CC0). */
-const WD=[null,{ad:'Ahşap Çit',cost:70,hp:260},{ad:'Taş Duvar',cost:110,hp:620},{ad:'Kale Duvarı',cost:170,hp:1150,thorn:7}];
+const WD=[null,{ad:'Ahşap Çit',cost:50,wood:20,hp:260},{ad:'Taş Duvar',cost:70,stone:25,hp:620},{ad:'Kale Duvarı',cost:110,stone:40,wood:10,hp:1150,thorn:7}];
 const WLEN=1.5,LAVAHIT=45;
 IMG.b_set=Object.assign(new Image(),{src:'assets/set.webp'});
 /* set yerleri: her evin önü ve lav girişi */
@@ -20,8 +20,8 @@ function wallTap(w){
     if(w[0]<VC*T-T*2.2){toast('Set sadece köyün önüne çekilir');return true;}
     let best=null,bd=T*.9;for(const s of S.slots){const q=Math.abs(s.y-w[1]);if(q<bd&&!wallAt(s.y)){bd=q;best=s;}}
     if(!best){toast(wallAt(w[1])?'Burada zaten set var':'Buraya set çekilemez');return true;}
-    if(S.gold<WD[1].cost){toast('Yeterli altın yok');return true;}
-    S.gold-=WD[1].cost;const nw={wall:1,x:best.x,y:best.y,gate:best.gate,lv:1,hp:WD[1].hp,max:WD[1].hp,r:12,spent:WD[1].cost,hit:0};
+    if(!canPay(WD[1])){toast(lack(WD[1]));return true;}
+    pay(WD[1]);const nw={wall:1,x:best.x,y:best.y,gate:best.gate,lv:1,hp:WD[1].hp,max:WD[1].hp,r:12,spent:WD[1].cost,hit:0};
     S.walls=S.walls.filter(o=>!(o.hp<=0&&Math.abs(o.y-best.y)<T*.8));S.walls.push(nw);S.selW=nw;S.wallMode=false;
     for(let i=0;i<8;i++)part({t:'steam',x:nw.x+(Math.random()-.5)*20,y:nw.y+(Math.random()-.5)*T*1.4,vx:(Math.random()-.5)*20,vy:-15,c:'rgba(150,130,100,.4)',r:6,life:.8});
     snd('kur',.55,.8,nw.x);ui(true);return true;}
@@ -31,8 +31,8 @@ function wallTap(w){
   return false;
 }
 const wallRep=w=>Math.ceil((w.max-w.hp)/w.max*w.spent*.45);
-function wallUp(){const w=S.selW;if(!w||w.lv>=3)return;const d=WD[w.lv+1];if(S.gold<d.cost){toast('Yeterli altın yok');return;}
-  S.gold-=d.cost;w.spent+=d.cost;const r=w.hp/w.max;w.lv++;w.max=d.hp;w.hp=Math.max(w.hp,w.max*Math.max(r,.6));
+function wallUp(){const w=S.selW;if(!w||w.lv>=3)return;const d=WD[w.lv+1];if(!canPay(d)){toast(lack(d));return;}
+  pay(d);w.spent+=d.cost;const r=w.hp/w.max;w.lv++;w.max=d.hp;w.hp=Math.max(w.hp,w.max*Math.max(r,.6));
   part({t:'ring',x:w.x,y:w.y,r:34,life:.45,c:'#ffd34d'});txt(w.x,w.y-T,d.ad+'!','#ffd34d');snd('kur',.6,.7,w.x);ui(true);}
 function wallFix(){const w=S.selW;if(!w)return;const c=wallRep(w);if(!c)return;if(S.gold<c){toast('Yeterli altın yok');return;}S.gold-=c;w.hp=w.max;snd('kur',.4,1.3,w.x);ui(true);}
 function wallSell(){const w=S.selW;if(!w)return;S.gold+=Math.floor(w.spent*.5*w.hp/w.max);S.walls=S.walls.filter(o=>o!==w);S.selW=null;ui(true);}
@@ -78,6 +78,6 @@ function wallPanel(){
   return `<h3>${d.ad} · Seviye ${w.lv}${w.gate?' · Lav girişi':''}</h3>
   <p>${w.gate?'Köye ulaşan lavı karşılar: köy can kaybetmez, set hasar alır. ':''}Canavarlar bu evin önünden seti kırmadan geçemez.${d.thorn?' Dikenler vuran canavara '+d.thorn+' hasar yansıtır.':''}</p>
   <div class="rows"><span>Sağlam</span><b class="${w.hp<w.max*.5?'hp':''}">${Math.ceil(w.hp)}/${w.max}</b><span>Sonraki</span><b>${nx?nx.ad:'—'}</b></div>
-  <div class="btns">${nx?`<button class="b ice" id="wup" ${S.gold<nx.cost?'disabled':''}>Geliştir · ${nx.cost}</button>`:''}${rc?`<button class="b go" id="wfix" ${S.gold<rc?'disabled':''}>Onar · ${rc}</button>`:''}<button class="b" id="wsell">Sat · ${Math.floor(w.spent*.5*w.hp/w.max)}</button></div>`;
+  <div class="btns">${nx?`<button class="b ice" id="wup" ${!canPay(nx)?'disabled':''}>Geliştir · ${costTxt(nx)}</button>`:''}${rc?`<button class="b go" id="wfix" ${S.gold<rc?'disabled':''}>Onar · ${rc}</button>`:''}<button class="b" id="wsell">Sat · ${Math.floor(w.spent*.5*w.hp/w.max)}</button></div>`;
 }
 function wallBind(){if($('wup'))$('wup').onclick=wallUp;if($('wfix'))$('wfix').onclick=wallFix;$('wsell').onclick=wallSell;}

@@ -74,6 +74,8 @@ function tap(e){
     if(o&&o!==S.merging){toast(TD[o.k].ev?'Evrimleşmiş taret birleşemez':o.lv<3?'O taret henüz 3. seviye değil':'Sadece yanındaki taretle birleşebilir');return;}
     S.merging=null;ui(true);if(!o)return;
   }
+  if(S.spell&&S.started){castAt(w);return;}
+  if(S.chanMode&&S.started){chanTap(w);return;}
   if(S.aiming){
     const t=S.aiming,R=st(t).range;let dx=w[0]-t.x,dy=w[1]-t.y;const d=Math.hypot(dx,dy);
     if(d>R){dx*=R/d;dy*=R/d;}
@@ -91,6 +93,7 @@ function tap(e){
   if(S.wallMode&&S.started){wallTap(w);return;}
   if(selU().length&&!S.build&&S.started){orderAt(w);ui(true);return;}
   if(!S.build&&S.started&&wallTap(w))return;
+  if(!S.build&&S.started&&chanSel(w))return;
   const tw=towerAt(x,y);
   if(tw){S.sel=tw;S.build=null;S.selW=null;snd('tik',.35);ui(true);return;}
   if(S.build){
@@ -111,7 +114,8 @@ $('spd').onclick=()=>{S.speed=S.speed%3+1;ui();};
 $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
-$('ovB').onclick=()=>{setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;ui(true);};
+$('ovE').onclick=()=>{S.over=false;S.endless=true;$('ov').hidden=true;$('ovE').hidden=true;toast('Sonsuz mod! Canavarlar her dalgada daha güçlü');ui(true);};
+$('ovB').onclick=()=>{$('ovE').hidden=true;setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;ui(true);};
 const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
 if(!fsOk)$('fs').hidden=true;
 function fs(){
@@ -123,11 +127,13 @@ const fsl=()=>{$('fs').textContent=(document.fullscreenElement||document.webkitF
 document.addEventListener('fullscreenchange',fsl);document.addEventListener('webkitfullscreenchange',fsl);
 addEventListener('resize',()=>resize());
 addEventListener('keydown',e=>{
-  const i='1234'.indexOf(e.key),j='567'.indexOf(e.key);
+  const i='1234'.indexOf(e.key),j=e.key.length===1?UKB.indexOf(e.key.toUpperCase()):-1;
   if(i>=0)pick(KEYS[i]);
   else if(j>=0&&e.key)buyUnit(UKEYS[j]);
   else if(e.key==='8')heroBtn();
   else if(e.key==='9')wallMode();
+  else if(e.key==='o'||e.key==='O')chanMode();
+  else if(e.key.length===1&&SPK.some(k=>SP[k].key===e.key.toUpperCase()))spellBtn(SPK.find(k=>SP[k].key===e.key.toUpperCase()));
   else if(e.key==='e'||e.key==='E')howl();
   else if(e.key==='q'||e.key==='Q')selectAll();
   else if(e.key==='h'||e.key==='H')holdSel();

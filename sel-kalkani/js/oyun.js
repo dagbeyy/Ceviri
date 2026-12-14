@@ -2,13 +2,14 @@
 /* ---------- oyun adımı ---------- */
 function startWave(){
   if(S.over||!S.started)return;
-  if(S.wave>=MAXW){toast('Tüm dalgalar yolda!');return;}
+  if(S.wave>=MAXW&&!S.endless){toast('Tüm dalgalar yolda!');return;}
   if(S.active&&(S.enemies.length||S.mons.length)){S.gold+=15;toast('Erken çağırma +15 altın');}
   S.wave++;S.active=true;
   let t=S.t+.5;
   for(const[k,g]of makeWave(S.wave)){S.spawns.push({k,n:S.wave,t});t+=g;}
   let tm=S.t+3;for(const[k,g]of makeMons(S.wave)){S.spawns.push({k,n:S.wave,t:tm});tm+=g;}
   if(S.wave%5===0)toast('Dalga '+S.wave+': Dev lav seli geliyor!');
+  else if(S.endless)toast('Sonsuz mod: dalga '+S.wave);
   ui(true);
 }
 function inZone(t,e,R){
@@ -18,7 +19,7 @@ function inZone(t,e,R){
 }
 function pickTarget(t,R){let tg=null;for(const e of S.enemies)if(!e.dead&&inZone(t,e,R)&&(!tg||e.d>tg.d))tg=e;
   /* magma yoksa menzildeki lav canavarına (köye en yakın olana) */
-  if(!tg)for(const e of S.mons)if(!e.dead&&inZone(t,e,R)&&(!tg||e.x>tg.x))tg=e;return tg;}
+  if(!tg)for(const e of S.mons)if(seen(e)&&inZone(t,e,R)&&(!tg||e.x>tg.x))tg=e;return tg;}
 /* taretin yakınındaki yol noktaları: oradaki yanık taretin sağlığını eritir */
 function nearOf(x,y){const L=[];for(let i=0;i<NS;i+=2){const q=Math.hypot(PP[i][0]-x,PP[i][1]-y);if(q<95)L.push([i,Math.min(1,(95-q)/40)]);}return L;}
 const eff=t=>t.hp<=0?0:t.hp<50?.5+t.hp/100:1;
