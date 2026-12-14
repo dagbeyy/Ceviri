@@ -13,7 +13,7 @@ const ACH=[
   ['buyu','Büyü Ustası','Üç büyüyü de kullan',()=>S.cast&&SPK.every(k=>S.cast[k])],
   ['zincir','Zincirleme','Tek yıldırımla 5 düşman vur',()=>S.zap5],
   ['tuccar','Tüccar','Pazarda 10 takas yap',()=>(S.trades||0)>=10],
-  ['mimar','Mimar','Dört köy binasının hepsini kur',()=>BKEYS.every(k=>S.bld[k])],
+  ['mimar','Mimar','Bütün köy binalarını kur',()=>BKEYS.every(k=>S.bld[k])],
   ['zengin','Zengin Köy','Aynı anda 200 odun ve 200 taş biriktir',()=>S.wood>=200&&S.stone>=200],
   ['dost','Köylü Dostu','8 dalga boyunca hiç köylü kaybetme',()=>S.wave>=8&&!S.active&&!S.villLost],
   ['gece','Gece Bekçisi','Gece 20 canavar öldür',()=>(S.nightKills||0)>=20],
