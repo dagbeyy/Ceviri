@@ -27,7 +27,9 @@ function drawMini(){
   g.fillStyle='#d8f3ff';for(const t of S.towers)g.fillRect(t.x*k-R*1.1,t.y*k-R*1.1,R*2.2,R*2.2);
   g.fillStyle='#ff6a1f';for(const e of S.enemies){g.beginPath();g.arc(e.x*k,e.y*k,Math.max(R,ED[e.k].r*k*1.3),0,6.28);g.fill();}
   for(const m of S.mons)if(!m.dead){g.fillStyle='#3a0d05';g.beginPath();g.arc(m.x*k,m.y*k,R*1.45,0,6.28);g.fill();g.fillStyle=m.k==='golem'?'#ffb03a':'#ff3a1a';g.beginPath();g.arc(m.x*k,m.y*k,R,0,6.28);g.fill();}
-  for(const u of S.units)if(!u.dead){g.fillStyle='#0b2a10';g.beginPath();g.arc(u.x*k,u.y*k,R*1.45,0,6.28);g.fill();g.fillStyle=u.sel?'#ffffff':'#7ef08a';g.beginPath();g.arc(u.x*k,u.y*k,R,0,6.28);g.fill();}
+  for(const w of S.walls)if(w.hp>0){g.fillStyle=['','#b08850','#c8c8c8','#f2e6c8'][w.lv];g.fillRect(w.x*k-R*.8,(w.y-T*.75)*k,R*1.6,T*1.5*k);}
+  for(const u of S.units)if(u.hero&&!u.dead){g.fillStyle='#2a1c06';g.beginPath();g.arc(u.x*k,u.y*k,R*2.1,0,6.28);g.fill();g.fillStyle='#ffd34d';g.beginPath();g.arc(u.x*k,u.y*k,R*1.5,0,6.28);g.fill();}
+  for(const u of S.units)if(!u.dead&&!u.hero){g.fillStyle='#0b2a10';g.beginPath();g.arc(u.x*k,u.y*k,R*1.45,0,6.28);g.fill();g.fillStyle=u.sel?'#ffffff':'#7ef08a';g.beginPath();g.arc(u.x*k,u.y*k,R,0,6.28);g.fill();}
   if(ALERT&&((performance.now()/250)|0)%2){g.strokeStyle='#ff4a3a';g.lineWidth=dpr*1.5;g.beginPath();g.arc(ALERT.x*k,ALERT.y*k,8*dpr,0,6.28);g.stroke();}
   /* kameranın gördüğü alan */
   const x0=-ox/sc,y0=(VT-oy)/sc,x1=(vw-ox)/sc,y1=(vh-oy)/sc;

@@ -9,12 +9,21 @@ for(const b of uchips.children){const k=b.dataset.u,g=b.querySelector('canvas').
   b.icon=()=>{if(!ok('b_'+k))return false;g.clearRect(0,0,88,88);g.drawImage(IMG['b_'+k],0,0,96,96,-4,0,96,96);return true;};
   if(!b.icon())IMG['b_'+k].addEventListener('load',b.icon);}
 uchips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)buyUnit(b.dataset.u);});
+/* kahraman ve set kutuları */
+const xchips=$('xchips');
+xchips.innerHTML=`<button class="chip" id="chH" title="Kurt Binicisi, ${UD.kahraman.cost} altın (8)" aria-label="Kurt Binicisi"><kbd>8</kbd><canvas width="88" height="88"></canvas><small id="chHs">${UD.kahraman.cost}</small></button><button class="chip" id="chW" title="Set çek, ${WD[1].cost} altın (9)" aria-label="Set çek"><kbd>9</kbd><canvas width="88" height="88"></canvas><small>${WD[1].cost}</small></button>`;
+{const hc=$('chH').querySelector('canvas').getContext('2d'),wc=$('chW').querySelector('canvas').getContext('2d');
+ const hi=()=>{if(!SHEET.kahraman)return setTimeout(hi,300);hc.clearRect(0,0,88,88);hc.drawImage(SHEET.kahraman,0,128*4*1,128,128,-14,-12,116,116);};hi();
+ const wi=()=>{if(!ok('b_set'))return setTimeout(wi,300);wc.clearRect(0,0,88,88);wc.drawImage(IMG.b_set,256,40,128,170,8,2,72,96);};wi();}
+$('chH').onclick=heroBtn;$('chW').onclick=wallMode;
 const cache={};
 function set(id,v){if(cache[id]!==v){cache[id]=v;$(id).textContent=v;}}
 function ui(full){
   set('lives',String(S.lives));set('gold',String(Math.floor(S.gold)));set('wave',S.wave+'/'+MAXW);
   for(const b of chips.children){b.classList.toggle('on',S.build===b.dataset.k);b.classList.toggle('poor',S.gold<TD[b.dataset.k].cost);}
-  const alive=S.units.filter(u=>!u.dead),su=alive.filter(u=>u.sel);
+  const alive=S.units.filter(u=>!u.dead&&!u.hero),su=S.units.filter(u=>!u.dead&&u.sel);
+  {const h=heroAlive();$('chH').classList.toggle('poor',!h&&(S.heroLv?true:S.gold<UD.kahraman.cost));$('chH').classList.toggle('on',!!(h&&h.sel));
+   set('chHs',h?'Sv '+S.heroLv:S.heroLv?Math.ceil(S.heroT)+' sn':String(UD.kahraman.cost));$('chW').classList.toggle('on',S.wallMode);$('chW').classList.toggle('poor',S.gold<WD[1].cost);}
   for(const b of uchips.children)b.classList.toggle('poor',S.gold<UD[b.dataset.u].cost||alive.length>=MAXU);
   set('ucount',alive.length+'/'+MAXU);
   $('next').disabled=S.over||!S.started||S.wave>=MAXW;
@@ -22,7 +31,7 @@ function ui(full){
   set('pause',S.paused?'Devam':'Duraklat');
   set('spd',S.speed+'x');
   {let c=0;for(const t of S.towers)c+=repCost(t);$('fix').hidden=!c;if(c)set('fix','Hepsini onar · '+c);}
-  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+(u.wood?'w':'')+(u.kills||0)+Math.ceil(u.hp/u.max*10)).join('');
+  const key=(S.sel?'s'+S.towers.indexOf(S.sel)+S.sel.k+S.sel.lv+(S.merging?'m':'')+S.towers.length+(S.sel.aim?'a':'')+'h'+Math.ceil(S.sel.hp/5)+(S.gold>=repCost(S.sel)):'')+'|'+S.build+'|'+!!S.aiming+'|'+(S.sel?S.gold>=upCost(S.sel):'')+'|w'+(S.selW?S.selW.lv+':'+Math.ceil(S.selW.hp/S.selW.max*20)+':'+(S.gold>=wallRep(S.selW))+(WD[S.selW.lv+1]?S.gold>=WD[S.selW.lv+1].cost:''):'')+S.wallMode+'|h'+S.heroLv+':'+Math.ceil(S.howlT||0)+':'+(S.heroLv<HMAX&&S.gold>=HUP[S.heroLv])+'|u'+su.map(u=>u.k[0]+(u.hold?'h':'')+(u.wood?'w':'')+(u.kills||0)+Math.ceil(u.hp/u.max*10)).join('');
   if(!full&&cache.info===key)return;cache.info=key;
   const info=$('info');
   if(S.sel){
@@ -38,18 +47,21 @@ function ui(full){
     if($('up'))$('up').onclick=upgrade;if($('mrg'))$('mrg').onclick=mergeMode;$('sell').onclick=sell;$('aimB').onclick=aimMode;if($('rep'))$('rep').onclick=repairSel;
     if(t.aim)$('clrB').onclick=()=>{t.aim=null;S.aiming=null;ui(true);};
     addX();info.hidden=false;
+  }else if(S.selW){info.innerHTML=wallPanel();wallBind();addX();info.hidden=false;
+  }else if(S.wallMode){info.innerHTML=`<h3>Set çek · ${WD[1].cost} altın</h3><p>Köyün önündeki sarı kesikli yerlerden birine dokun. Canavarlar seti kırmadan o eve geçemez; lav girişindeki set köye ulaşan lavı karşılar.</p><p style="margin:0">Sonra sete dokunup taş duvara ve kale duvarına geliştirebilirsin.</p>`;addX();info.hidden=false;
   }else if(S.build){
     const d=TD[S.build];
     info.innerHTML=`<h3>${d.ad} · ${d.cost} altın</h3><p>${d.desc}</p><p style="margin:0">Kurmak için çimenlere dokun. Vazgeçmek için kutuya tekrar dokun ya da <kbd>Esc</kbd>.</p>`;
     addX();info.hidden=false;
   }else if(su.length){
     const by={};for(const u of su)by[u.k]=(by[u.k]||0)+1;
-    info.innerHTML=`<h3>${su.length} asker seçili</h3><div class="units">${UKEYS.filter(k=>by[k]).map(k=>`<span>${by[k]} ${UD[k].ad}</span>`).join('')}</div>
-    ${su.length===1?`<p class="rank">${RANKS[su[0].rank||0][1]} · ${su[0].kills||0} canavar${(su[0].rank||0)<RANKS.length-1?' · terfiye '+(RANKS[(su[0].rank||0)+1][0]-(su[0].kills||0)):''}</p>`:su.some(u=>u.rank)?`<p class="rank">${su.filter(u=>u.rank).length} rütbeli asker</p>`:''}
+    info.innerHTML=`<h3>${su.length===1&&su[0].hero?'Kurt Binicisi':su.length+' asker seçili'}</h3><div class="units">${UKEYS.filter(k=>by[k]).map(k=>`<span>${by[k]} ${UD[k].ad}</span>`).join('')}</div>
+    ${su.length===1&&!su[0].hero?`<p class="rank">${RANKS[su[0].rank||0][1]} · ${su[0].kills||0} canavar${(su[0].rank||0)<RANKS.length-1?' · terfiye '+(RANKS[(su[0].rank||0)+1][0]-(su[0].kills||0)):''}</p>`:su.some(u=>u.rank&&!u.hero)?`<p class="rank">${su.filter(u=>u.rank).length} rütbeli asker</p>`:''}
     ${su.some(u=>u.wood)?`<p class="wood">${su.length>1?su.filter(u=>u.wood).length+' asker ':''}Ormanda: %25 az hasar alır, canavarlardan gizlenir, ilk vuruşu pusu (2 kat)${su.some(u=>u.wood&&UD[u.k].ranged)?', okçu menzili +%30':''}.</p>`:''}
     <p>${su.every(u=>u.hold)?'Nöbette: yerinden ayrılmaz, menzile gireni vurur. ':''}Gideceği yere ya da saldıracağı canavara dokun.</p>
+    ${su.some(u=>u.hero)?heroPanel():''}
     <div class="btns"><button class="b ${su.every(u=>u.hold)?'go':''}" id="uhold">${su.every(u=>u.hold)?'Serbest bırak':'Sabit dur'}</button><button class="b" id="uall">Hepsini seç</button></div>`;
-    $('uhold').onclick=holdSel;$('uall').onclick=()=>selectAll();
+    $('uhold').onclick=holdSel;$('uall').onclick=()=>selectAll();heroBind();
     addX();info.hidden=false;
   }else info.hidden=true;
 }
@@ -94,8 +106,8 @@ function merge(a,b){
   ui(true);
 }
 function aimMode(){if(!S.sel)return;S.merging=null;S.aiming=S.aiming?null:S.sel;if(S.aiming)toast('Vurulacak bölgeye dokun');ui(true);}
-function pick(k){S.build=S.build===k?null:k;S.sel=null;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
-function clearSel(){for(const u of S.units)u.sel=false;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
+function pick(k){S.build=S.build===k?null:k;S.sel=null;S.selW=null;S.wallMode=false;if(S.build)for(const u of S.units)u.sel=false;S.aiming=null;S.merging=null;ui(true);}
+function clearSel(){for(const u of S.units)u.sel=false;S.selW=null;S.wallMode=false;S.build=null;S.sel=null;S.aiming=null;S.merging=null;ui(true);}
 
 /* telefon dik tutulunca oyun 90° döndürülür (ROT): dokunma noktası oyunun kendi koordinatına çevrilir */
 let ROT=false;

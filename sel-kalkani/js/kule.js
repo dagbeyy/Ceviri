@@ -24,6 +24,7 @@ function step(dt){
     if(e.ci<CORN.length&&e.d>=CORN[e.ci].d){splashAt(CORN[e.ci],EV[e.k][0],Math.round(EV[e.k][0]/4));e.ci++;}
     if((e.k==='dalga'||e.k==='tsunami')&&f&&Math.random()<dt*4){const i=Math.min(NS-1,Math.round(e.d/WS)),q=PP[i],s=Math.random()<.5?1:-1,w=EV[e.k][0];
       drop(q[0]+q[2]*w*s,q[1]+q[3]*w*s,q[2]*s*30+(Math.random()-.5)*25,q[3]*s*30+(Math.random()-.5)*25,50+Math.random()*50);}
+    if(e.d>=LEN&&gateAbsorb(ED[e.k].hit,e.y)){e.dead=true;continue;}
     if(e.d>=LEN){e.dead=true;S.lives-=ED[e.k].hit;S.shake=.35;txt(W-90,e.y-20,'-'+ED[e.k].hit,'#ff8a8a');ignite(ED[e.k].hit);snd('gurleme',.35+ED[e.k].hit*.06,1,W);}
   }
   /* köşelerde sürekli sıçrama, kenarlarda aşınma */
@@ -119,7 +120,7 @@ function step(dt){
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
   stepUnits(dt);stepMons(dt);
-  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);
+  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);
   if(S.lives<=0){S.lives=0;end(false);return;}
   if(S.active&&!S.spawns.length&&!S.enemies.length&&!S.mons.length){
     S.active=false;const b=20+S.wave*3;S.gold+=b;

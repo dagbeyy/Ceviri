@@ -88,9 +88,11 @@ function tap(e){
     if(un.sel&&selU().length===1){deselectUnits();return;}
     selectUnits([un]);return;
   }
+  if(S.wallMode&&S.started){wallTap(w);return;}
   if(selU().length&&!S.build&&S.started){orderAt(w);ui(true);return;}
+  if(!S.build&&S.started&&wallTap(w))return;
   const tw=towerAt(x,y);
-  if(tw){S.sel=tw;S.build=null;snd('tik',.35);ui(true);return;}
+  if(tw){S.sel=tw;S.build=null;S.selW=null;snd('tik',.35);ui(true);return;}
   if(S.build){
     const d=TD[S.build];
     if(!canBuild(x,y)){toast('Buraya kurulamaz');return;}
@@ -124,6 +126,9 @@ addEventListener('keydown',e=>{
   const i='1234'.indexOf(e.key),j='567'.indexOf(e.key);
   if(i>=0)pick(KEYS[i]);
   else if(j>=0&&e.key)buyUnit(UKEYS[j]);
+  else if(e.key==='8')heroBtn();
+  else if(e.key==='9')wallMode();
+  else if(e.key==='e'||e.key==='E')howl();
   else if(e.key==='q'||e.key==='Q')selectAll();
   else if(e.key==='h'||e.key==='H')holdSel();
   else if(e.key===' '){e.preventDefault();startWave();}
@@ -151,7 +156,7 @@ function resize(){
   C.width=Math.round(vw*dpr);C.height=Math.round(vh*dpr);
   const bh=$('bar').offsetHeight,ah=vh-bh-8;
   sc0=Math.min(vw/W,ah/H);VT=bh;vcx=vw/2;vcy=(bh+vh)/2;
-  {const m=(vw/sc0-W)/2;HX0=W/2-Math.max(0,Math.min(3.4*T-m,1.6*T,m));}
+  {const m=(vw/sc0-W)/2;VK=Math.max(1,Math.min(1.5,1+(m-1.2*T)/(4*T)));HX0=W/2-Math.max(0,Math.min(3.4*T-m,1.6*T,m));}
   FIT0={L:HX0-vcx/sc0,R:HX0+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};
   FIT={L:FIT0.L-MX,R:FIT0.R+MX,T:FIT0.T-MY,B:FIT0.B+MY};
   cam();

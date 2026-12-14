@@ -6,6 +6,8 @@ let vw=0,vh=0,dpr=1,sc=1,ox=0,oy=0,sc0=1,Z=1,CX=W/2,CY=H/2,VT=0,vcx=0,vcy=0,camA
 const MX=T*4,MY=T*3;
 /* volkan: ölçeği ve kraterin x konumu (lav yarığının ucu yolun başına, x=-0.1T'ye gelir) */
 const VS=.85,VPX=-.1*T-2.25*VS*T;
+/* çizim ölçeği: geniş ekranlarda (telefonda yatay) volkan büyütülür; lav yarığının ucu sabit kalır */
+let VK=1;const vU=()=>VS*T*VK,vX=()=>VPX+2.25*VS*T*(1-VK);
 
 /* ---------- harita ---------- */
 const MAPS=[

@@ -70,9 +70,10 @@ try{pickMap=Math.min(MAPS.length-1,+localStorage.getItem('magmaHarita')||0)}catc
 function reset(){
   best=getBest(MAP);
   S={gold:MAPS[MAP].gold+90,units:[],mons:[],bolts:[],box:null,ordLine:null,lives:20,wave:0,towers:[],enemies:[],shots:[],parts:[],drops:[],wets:[],spawns:[],t:0,speed:1,paused:false,
-     over:false,started:false,sel:null,build:null,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
+     over:false,started:false,sel:null,build:null,walls:[],selW:null,wallMode:false,heroLv:0,heroT:0,howlT:0,heroDead:0,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
   ER.fill(0);WET.fill(0);WW.fill(0);E.clearRect(0,0,W,H);
   S.houses=HOUSES.map(([x,y,c])=>({x:x*T,y:y*T,c,fire:0,burnt:0,lit:0}));
+  S.slots=wallSlots();
   animalGrid();makeAnimals();
   /* başlangıçta köyü iki şövalye bekler */
   for(let i=0;i<2;i++){const u=newUnit('sovalye',W-T*2.4,H/2+(i?20:-20));u.a=Math.PI;S.units.push(u);}

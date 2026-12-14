@@ -109,3 +109,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #app.cmp #alert{min-height:32px;font-size:12px}
 .panel .rank{color:var(--gold)!important;font-weight:800}
 .panel .wood{color:#b9f27a!important}
+.xchips{padding-left:8px;border-left:2px solid #ffffff22}
+.xchips .chip{background:#6a4a1e}
+.xchips .chip canvas{width:44px;height:44px;margin-top:-10px}
+#app.cmp .xchips{padding-left:5px}
+#app.cmp .xchips .chip canvas{width:34px;height:34px;margin-top:-8px}
+.panel .hero{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin:4px 0 6px;padding:5px 8px;border-radius:9px;background:#ffd34d1c}
+.panel .hero b{color:var(--gold);font:800 14px Nunito,sans-serif}
+.panel .hero span{color:var(--mute);font-size:12px}
+.panel .hero+.btns{margin-bottom:6px}

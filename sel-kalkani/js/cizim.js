@@ -34,6 +34,13 @@ function paintBG1(g,L,Tp,R,B){
   const x0=Math.floor(L/T)-1,x1=Math.ceil(R/T)+1,y0=Math.floor(Tp/T)-1,y1=Math.ceil(B/T)+1;
   g.fillStyle=pat(g,'cimen',.5)||'#58a646';g.fillRect(x0*T,y0*T,(x1-x0)*T,(y1-y0)*T);
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const n=hash(x,y,11);if(n<.5){g.fillStyle=n<.25?'rgba(30,50,10,.07)':'rgba(255,240,150,.05)';g.beginPath();g.ellipse(x*T+30,y*T+30,50+n*60,35+n*40,n*6,0,6.28);g.fill();}}
+  if(x0<0){/* volkan tarafı kaya zemin: çimene yumuşak geçiş, kırık kenar */
+    const rp=pat(g,'kaya_zemin',.4)||'#3a2b27',e0=-.45*T,e1=.75*T,N=14;
+    g.fillStyle=rp;g.fillRect(x0*T,y0*T,e0-x0*T,(y1-y0)*T);
+    for(let i=0;i<N;i++){const t=(i+.5)/N;g.globalAlpha=1-t*t*(3-2*t);g.fillRect(e0+(e1-e0)*i/N,y0*T,(e1-e0)/N+.5,(y1-y0)*T);}
+    g.globalAlpha=.85;for(let y=y0*2;y<y1*2;y++){const n=hash(-9,y,13);g.beginPath();g.ellipse(-.1*T+n*.5*T,y*T/2+hash(-8,y,14)*T/2,.25*T+n*.3*T,.18*T+hash(-7,y,15)*.2*T,n*3,0,6.28);g.fill();}
+    g.globalAlpha=1;g.fillStyle='rgba(30,22,18,.18)';for(let y=y0*2;y<y1*2;y++){const n=hash(-6,y,16);if(n<.5)circ(g,.1*T+n*T,y*T/2+hash(-5,y,17)*T/2,3+n*7);}
+    for(let y=y0;y<y1;y++)for(let x=x0;x<0;x++){const n=hash(x,y,7);if(n<.45&&Math.hypot(x*T+30-VPX,y*T+30-LY)>T*3.4&&!spr(g,'kaya_volkan',x*T+hash(x,y,8)*60,y*T+hash(x,y,9)*60,22+n*50)){g.fillStyle='#2c201d';circ(g,x*T+30,y*T+30,8);}}}
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
     const out=x<0||x>=COLS||y<0||y>=ROWS;
     if(x<0||(x>=VC&&x<COLS))continue;
@@ -46,8 +53,6 @@ function paintBG1(g,L,Tp,R,B){
       if(n<.15)spr(g,ROCKS[hash(x,y,5)*4|0],cx,cy,18+n*60);continue;}
     if(n<.09)spr(g,ROCKS[hash(x,y,5)*4|0],cx,cy,14+n*90);
   }
-  if(x0<0){g.fillStyle=pat(g,'kaya_zemin',.4)||'#3a2b27';g.fillRect(x0*T,y0*T,-x0*T,(y1-y0)*T);
-    for(let y=y0;y<y1;y++)for(let x=x0;x<0;x++){const n=hash(x,y,7);if(n<.45&&Math.hypot(x*T+30-VPX,y*T+30-LY)>T*3.4&&!spr(g,'kaya_volkan',x*T+hash(x,y,8)*60,y*T+hash(x,y,9)*60,22+n*50)){g.fillStyle='#2c201d';circ(g,x*T+30,y*T+30,8);}}}
 }
 function paintBG2(g,L,Tp,R,B){
   const line=(w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.lineCap='round';g.beginPath();WP.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();};
@@ -108,14 +113,14 @@ function chunksFor(){
 const VCH=[[.35,1.85],[.9,1.55],[1.45,1.05],[1.95,.5]];
 const vchY=x=>(.22*Math.sin(x*1.4+.5)-.08*Math.sin(x*3.1))*.95;
 function drawVolcano(g,tm){
-  const U=VS*T;
-  if(ok('b_volkan'))g.drawImage(IMG.b_volkan,VPX-4.5*U,LY-5.1*U,9*U,9.4*U);
-  else{g.fillStyle='#3a2b27';g.beginPath();g.ellipse(VPX,LY,T*3.4,T*3.2,0,0,6.28);g.fill();g.fillStyle='#c2361b';g.beginPath();g.ellipse(VPX,LY-T*.6,T*.8,T*.75,0,0,6.28);g.fill();}
+  const U=vU(),VX=vX();
+  if(ok('b_volkan'))g.drawImage(IMG.b_volkan,VX-4.5*U,LY-5.1*U,9*U,9.4*U);
+  else{g.fillStyle='#3a2b27';g.beginPath();g.ellipse(VX,LY,T*3.4,T*3.2,0,0,6.28);g.fill();g.fillStyle='#c2361b';g.beginPath();g.ellipse(VX,LY-T*.6,T*.8,T*.75,0,0,6.28);g.fill();}
   /* krater ve yarıktaki lavın nabız gibi atan parıltısı */
   const pu=.78+.16*Math.sin(tm*1.7)+.08*Math.sin(tm*4.9);
   g.globalCompositeOperation='lighter';
-  g.globalAlpha=.5*pu;g.drawImage(GLOWC,VPX-1.5*U,LY-.6*U-1.25*U,3*U,2.5*U);
-  for(const[x,h]of VCH){g.globalAlpha=.32*pu*(.7+.3*Math.sin(tm*3+x*4));g.drawImage(GLOWC,VPX+x*U-.75*U,LY+(vchY(x)-h*.31)*U-.55*U,1.5*U,1.1*U);}
+  g.globalAlpha=.5*pu;g.drawImage(GLOWC,VX-1.5*U,LY-.6*U-1.25*U,3*U,2.5*U);
+  for(const[x,h]of VCH){g.globalAlpha=.32*pu*(.7+.3*Math.sin(tm*3+x*4));g.drawImage(GLOWC,VX+x*U-.75*U,LY+(vchY(x)-h*.31)*U-.55*U,1.5*U,1.1*U);}
   g.globalCompositeOperation='source-over';g.globalAlpha=1;
 }
 /* yumuşak duman bulutu görselleri: koyu kül, açık gri, lavın aydınlattığı turuncu */
@@ -124,7 +129,7 @@ const SMK=['48,42,38','110,104,98','255,120,40'].map(c=>{const v=document.create
 /* volkanın dumanı ve kıvılcımları (oyun adımında) */
 function volcanoFx(dt){
   if(S.parts.length>240)return;
-  const cx=VPX,cy=LY-.6*VS*T;
+  const cx=vX(),cy=LY-.6*vU();
   if(Math.random()<dt*4)part({t:'smoke',k:Math.random()<.6?0:1,o:.55,x:cx+(Math.random()-.5)*T*.7,y:cy-T*.15,vx:5+Math.random()*9,vy:-12-Math.random()*9,r:12+Math.random()*8,life:3.5+Math.random()*2});
   if(Math.random()<dt*1.5)part({t:'smoke',k:2,o:.35,x:cx+(Math.random()-.5)*T*.5,y:cy,vx:3,vy:-16,r:10,life:1.3});
   if(Math.random()<dt*.9)for(let i=0,n=2+Math.random()*4|0;i<n;i++)part({t:'ember',x:cx+(Math.random()-.5)*T*.5,y:cy,vx:(Math.random()-.5)*70,vy:-70-Math.random()*70,c:Math.random()<.5?'#ffd34d':'#ff8a2a',r:1.2+Math.random(),life:.7+Math.random()*.4});

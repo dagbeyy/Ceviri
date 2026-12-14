@@ -65,6 +65,17 @@ https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 . Ş�
 Barbar (Barbarian); lav cini (Rogue), lav golemi (Barbarian) ve ateş büyücüsü (Mage) aynı modellere bazalt/lav çatlağı
 dokusu giydirilerek yapıldı. Modellerin kendi animasyonlarından (Idle, Walking_A, saldırı, Death_A) 5 yön × 8 kare render edildi.
 
+## Kahraman: Kurt Binicisi (CC0)
+
+`birlik/kahraman.webp`: kurt **Quaternius "Ultimate Animated Animals"** paketinden (CC0, https://quaternius.com ,
+poly.pizza; GitHub kopyası mpark070/blender-render-farm `studio/blender/animals/Wolf.glb`), binici KayKit Barbarian (CC0).
+Binici kurdun gövde kemiğine oturtuldu, eyer örtüsü eklendi; Idle, Gallop, Attack ve Death animasyonlarından 5 yön × 8 kare render edildi.
+
+## Setler (CC0)
+
+`set.webp`: Three.js ile modellenip render edildi. Dokular Poly Haven'dan (CC0, GitHub zuujis-cc0 kopyaları):
+bark_brown_02 (ahşap çit), defense_wall (taş duvar), castle_wall_varriation (kale duvarı).
+
 Kenney ses paketleri (CC0): https://kenney.nl , GitHub kopyaları Boyquotes/kenney-rpg-audio-for-godot ve Boyquotes/kenney-impact-sounds-for-godot.
 
 Asıllar: https://ambientcg.com, https://polyhaven.com ve https://opengameart.org
