@@ -48,13 +48,13 @@ function ui(full){
     const t=S.sel,s=st(t),d=TD[t.k],uc=upCost(t),f=d.b==='spray'||d.b==='aura';
     const evo=d.ev?`<p class="evo">Evrim: <b>${TD[d.from[0]].ad}</b> + <b>${TD[d.from[1]].ad}</b></p>`
       :`<p class="evo">${t.lv<3?'3. seviyede':'Şimdi'} yanındaki başka bir 3. seviye taretle birleşebilir: ${KEYS.map(o=>'+'+SHORT[o]+' = <b>'+TD[recipe(t.k,o)].ad+'</b>').join(', ')}</p>`;
-    const spec=!d.ev&&t.lv>=3&&!t.sp?`<p class="evo" style="margin-top:6px">Ya <b>uzmanlaş</b> (${specCost(t)} altın) ya da birleştir:</p><div class="btns perks">${SPEC[t.k].map((p,i)=>`<button class="b ice" id="sp${i}" ${S.gold<specCost(t)?'disabled':''}><b>${p[0]}</b><small>${p[1]}</small></button>`).join('')}</div>`:t.sp?`<p class="evo">Uzmanlık: <b>${specName(t)}</b> · ${SPEC[t.k][t.sp-1][1]}</p>`:'';
-    info.innerHTML=`<h3>${d.ad} · ${d.ev?'Evrimleşmiş':t.sp?specName(t):'Seviye '+t.lv}</h3><p>${S.aiming?'Haritada vurulacak bölgeye dokun. Bölge menzilin dışına taşamaz.':S.merging?'Parlayan komşu tarete dokun. Üstünde çıkacak taret görünüyor.':d.desc}</p>
+    const spec=!d.ev&&t.lv>=3&&!t.sp?`<p class="evo keep" style="margin-top:6px">Ya <b>uzmanlaş</b> (${specCost(t)} altın) ya da birleştir:</p><div class="btns perks">${SPEC[t.k].map((p,i)=>`<button class="b ice" id="sp${i}" ${S.gold<specCost(t)?'disabled':''}><b>${p[0]}</b><small>${p[1]}</small></button>`).join('')}</div>`:t.sp?`<p class="evo">Uzmanlık: <b>${specName(t)}</b> · ${SPEC[t.k][t.sp-1][1]}</p>`:'';
+    info.innerHTML=`<h3>${d.ad} · ${d.ev?'Evrimleşmiş':t.sp?specName(t):'Seviye '+t.lv}</h3><p class="${S.aiming||S.merging?'keep':''}">${S.aiming?'Haritada vurulacak bölgeye dokun. Bölge menzilin dışına taşamaz.':S.merging?'Parlayan komşu tarete dokun. Üstünde çıkacak taret görünüyor.':d.desc}</p>
+    <p class="keep mini">Hasar <b>${Math.round(s.dmg)}${f?'/sn':''}</b> · Menzil <b>${(s.range/T).toFixed(1)}</b> · Sağlık <b class="${t.hp<50?'hp':''}">${Math.ceil(t.hp)}</b>${t.aim?' · Bölge':''}</p>
     <div class="rows"><span>Hasar</span><b>${Math.round(s.dmg)}${f?'/sn':''}</b><span>Menzil</span><b>${(s.range/T).toFixed(1)} kare</b><span>Hedef</span><b>${t.aim?'Seçili bölge':'En öndeki magma'}</b><span>${f?'Su':'Atış'}</span><b>${f?'Sürekli':s.rate.toFixed(2)+' sn'}</b><span>Sağlık</span><b class="${t.hp<50?'hp':''}">${Math.ceil(t.hp)}/100${t.hp<=0?' · yandı':t.hp<50?' · yavaş':''}</b></div>
-    <div class="btns"><button class="b aim" id="aimB">${S.aiming?'Vazgeç':'Hedef bölgesi'}</button>${t.aim?'<button class="b" id="clrB">Hedefi kaldır</button>':''}</div>
-    <div class="btns" style="margin-top:6px">${d.ev?'':`<button class="b ice" id="up" ${!uc||S.gold<uc?'disabled':''}>${uc?'Yükselt · '+uc:'En üst seviye'}</button>`}${d.ev||t.lv<3||t.sp?'':`<button class="b aim" id="mrg">${S.merging?'Vazgeç':'Birleştir'}</button>`}<button class="b" id="sell">Sat · ${sellVal(t)}</button></div>
+    <div class="btns"><button class="b aim" id="aimB">${S.aiming?'Vazgeç':'Hedef'}</button>${t.aim?'<button class="b" id="clrB">Hedefi kaldır</button>':''}${d.ev?'':`<button class="b ice" id="up" ${!uc||S.gold<uc?'disabled':''}>${uc?'Yükselt · '+uc:'En üst seviye'}</button>`}${d.ev||t.lv<3||t.sp?'':`<button class="b aim" id="mrg">${S.merging?'Vazgeç':'Birleştir'}</button>`}<button class="b" id="sell">Sat · ${sellVal(t)}</button></div>
     ${spec}${t.sp?'':evo}
-    ${t.hp<100?`<div class="btns" style="margin-top:6px"><button class="b go" id="rep" ${S.gold<repCost(t)?'disabled':''}>Onar · ${repCost(t)}</button></div>`:''}`;
+    ${t.hp<100?`<div class="btns" style="margin-top:5px"><button class="b go" id="rep" ${S.gold<repCost(t)?'disabled':''}>Onar · ${repCost(t)}</button></div>`:''}`;
     if($('sp0')){$('sp0').onclick=()=>specialize(0);$('sp1').onclick=()=>specialize(1);}
     if($('up'))$('up').onclick=upgrade;if($('mrg'))$('mrg').onclick=mergeMode;$('sell').onclick=sell;$('aimB').onclick=aimMode;if($('rep'))$('rep').onclick=repairSel;
     if(t.aim)$('clrB').onclick=()=>{t.aim=null;S.aiming=null;ui(true);};
@@ -62,17 +62,17 @@ function ui(full){
   }else if(S.selW){info.innerHTML=wallPanel();wallBind();addX();info.hidden=false;
   }else if(S.villP){info.innerHTML=villPanel();villBind();addX();info.hidden=false;
   }else if(S.selC){info.innerHTML=chanPanel();chanBind();addX();info.hidden=false;
-  }else if(S.chanMode){info.innerHTML=`<h3>Lav kanalı · ${CD[1].cost} altın</h3><p>Lav yolunun 1-2 kare yanındaki turuncu kesikli karelerden birine dokun. Kanal, geçen magmanın bir kısmını yandaki çukura saptırır.</p><p style="margin:0">Çukurdaki lav soğudukça taş verir. En fazla ${MAXC} kanal.</p>`;addX();info.hidden=false;
-  }else if(S.spell){const d=SP[S.spell];info.innerHTML=`<h3>${d.ic} ${d.ad}</h3><p>${d.desc}</p><p style="margin:0">Vazgeçmek için düğmeye tekrar dokun.</p>`;addX();info.hidden=false;
-  }else if(S.wallMode){info.innerHTML=`<h3>Set çek · ${costTxt(WD[1])}</h3><p>Köyün önündeki sarı kesikli yerlerden birine dokun. Canavarlar seti kırmadan o eve geçemez; lav girişindeki set köye ulaşan lavı karşılar.</p><p style="margin:0">Sonra sete dokunup taş duvara ve kale duvarına geliştirebilirsin.</p>`;addX();info.hidden=false;
+  }else if(S.chanMode){info.innerHTML=`<h3>Lav kanalı · ${CD[1].cost} altın</h3><p class="keep">Lav yolunun 1-2 kare yanındaki turuncu kesikli karelerden birine dokun. Kanal, geçen magmanın bir kısmını yandaki çukura saptırır.</p><p style="margin:0">Çukurdaki lav soğudukça taş verir. En fazla ${MAXC} kanal.</p>`;addX();info.hidden=false;
+  }else if(S.spell){const d=SP[S.spell];info.innerHTML=`<h3>${d.ic} ${d.ad}</h3><p class="keep">${d.desc}</p><p style="margin:0">Vazgeçmek için düğmeye tekrar dokun.</p>`;addX();info.hidden=false;
+  }else if(S.wallMode){info.innerHTML=`<h3>Set çek · ${costTxt(WD[1])}</h3><p class="keep">Köyün önündeki sarı kesikli yerlerden birine dokun. Canavarlar seti kırmadan o eve geçemez; lav girişindeki set köye ulaşan lavı karşılar.</p><p style="margin:0">Sonra sete dokunup taş duvara ve kale duvarına geliştirebilirsin.</p>`;addX();info.hidden=false;
   }else if(S.build){
     const d=TD[S.build];
-    info.innerHTML=`<h3>${d.ad} · ${d.cost} altın</h3><p>${d.desc}</p><p style="margin:0">Kurmak için çimenlere dokun. Vazgeçmek için kutuya tekrar dokun ya da <kbd>Esc</kbd>.</p>`;
+    info.innerHTML=`<h3>${d.ad} · ${d.cost} altın</h3><p>${d.desc}</p><p class="keep" style="margin:0">Kurmak için çimenlere dokun. Vazgeçmek için kutuya tekrar dokun ya da <kbd>Esc</kbd>.</p>`;
     addX();info.hidden=false;
   }else if(su.length){
     const by={};for(const u of su)by[u.k]=(by[u.k]||0)+1;
     info.innerHTML=`<h3>${su.length===1&&su[0].hero?UD[su[0].k].ad:su.length+' asker seçili'}</h3><div class="units">${UKEYS.filter(k=>by[k]).map(k=>`<span>${by[k]} ${UD[k].ad}</span>`).join('')}</div>
-    ${su.length===1&&!su[0].hero?`<p class="rank">${RANKS[su[0].rank||0][1]} · ${su[0].kills||0} canavar${(su[0].rank||0)<RANKS.length-1?' · terfiye '+(RANKS[(su[0].rank||0)+1][0]-(su[0].kills||0)):''}</p>`:su.some(u=>u.rank&&!u.hero)?`<p class="rank">${su.filter(u=>u.rank).length} rütbeli asker</p>`:''}
+    ${su.length===1&&!su[0].hero?`<p class="rank keep">${RANKS[su[0].rank||0][1]} · ${su[0].kills||0} canavar${(su[0].rank||0)<RANKS.length-1?' · terfiye '+(RANKS[(su[0].rank||0)+1][0]-(su[0].kills||0)):''}</p>`:su.some(u=>u.rank&&!u.hero)?`<p class="rank keep">${su.filter(u=>u.rank).length} rütbeli asker</p>`:''}
     ${su.some(u=>u.wood)?`<p class="wood">${su.length>1?su.filter(u=>u.wood).length+' asker ':''}Ormanda: %25 az hasar alır, canavarlardan gizlenir, ilk vuruşu pusu (2 kat)${su.some(u=>u.wood&&UD[u.k].ranged)?', okçu menzili +%30':''}.</p>`:''}
     <p>${su.every(u=>u.hold)?'Nöbette: yerinden ayrılmaz, menzile gireni vurur. ':''}Gideceği yere ya da saldıracağı canavara dokun.</p>
     ${su.some(u=>u.hero)?heroPanel():''}
@@ -81,7 +81,11 @@ function ui(full){
     addX();info.hidden=false;
   }else info.hidden=true;
 }
-function addX(){const i=$('info');i.insertAdjacentHTML('afterbegin','<button class="x" id="px" aria-label="Kapat">×</button>');$('px').onclick=clearSel;}
+/* panel kısa açılır; "i" düğmesi açıklamaları ve ayrıntıları gösterir (tercih hatırlanır) */
+let infoMore=false;try{infoMore=localStorage.getItem('magmaAyrinti')==='1'}catch(e){}
+function addX(){const i=$('info');i.insertAdjacentHTML('afterbegin','<button class="x" id="px" aria-label="Kapat">×</button><button class="x i" id="pi" aria-label="Ayrıntılar" title="Ayrıntılar">i</button>');$('px').onclick=clearSel;
+  i.classList.toggle('more',infoMore);$('pi').classList.toggle('on',infoMore);
+  $('pi').onclick=()=>{infoMore=!infoMore;try{localStorage.setItem('magmaAyrinti',infoMore?'1':'0')}catch(e){}i.classList.toggle('more',infoMore);$('pi').classList.toggle('on',infoMore);};}
 function drawMaps(){
   contBtn();achList();menuExtra();
   const box=$('maps');

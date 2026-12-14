@@ -234,3 +234,21 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #app.cmp .ends{padding:6px 8px;margin-bottom:6px}#app.cmp .ends .stars{font-size:28px}#app.cmp .egrid b{font-size:16px}
 .chip.lock{opacity:.3}
 #app:has(#ov:not([hidden])) #boss,#app:has(#ov:not([hidden])) #info{visibility:hidden}
+/* bilgi paneli: varsayılan kısa; "i" ile ayrıntı */
+.panel{width:min(290px,calc(100% - 20px));padding:8px 10px}
+.panel h3{padding-right:62px}
+.panel .x.i{right:40px;font:italic 800 16px/1 Georgia,serif}.panel .x.i.on{background:var(--gold);color:#2a2000}
+#app #info:not(.more) p:not(.keep),#app #info:not(.more) .rows:not(.keep),#app #info:not(.more) .evo:not(.keep),#app #info:not(.more) .perks small,#app #info:not(.more) .bld small{display:none}
+#app #info:not(.more) .perks button{justify-content:center}
+.panel.more .mini{display:none}
+.panel .mini{font-size:12.5px;color:var(--mute);margin:0 0 6px}.panel .mini b{color:var(--ink)}
+.panel .btns .b{min-height:36px;font-size:13px;padding:0 10px}
+.panel .perks button{min-height:36px}
+#app.cmp .panel{left:52px;width:min(240px,calc(100% - 60px));padding:6px 8px}
+#app.cmp .panel h3{font-size:13px;margin-bottom:3px;padding-right:58px}
+#app.cmp .panel .x{width:24px;height:24px;font-size:15px;top:5px;right:5px}#app.cmp .panel .x.i{right:33px;font-size:14px}
+#app.cmp .panel .btns .b,#app.cmp .panel .perks button{min-height:28px;font-size:11.5px;padding:0 7px}
+#app.cmp .panel .mini{font-size:11px;margin-bottom:4px}
+#app.cmp .panel .hero{margin:2px 0 4px;padding:3px 6px}#app.cmp .panel .hero b{font-size:12px}#app.cmp .panel .hero span{font-size:11px}
+#app.cmp .panel .pick{margin:3px 0 3px;font-size:11.5px}
+#app.cmp .panel .rank{font-size:11px;margin:0 0 4px}

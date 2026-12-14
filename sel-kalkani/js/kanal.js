@@ -62,6 +62,6 @@ function drawChans(g){
 }
 function chanPanel(){const c=S.selC,D=CD[c.lv],n=CD[c.lv+1];
   return `<h3>${D.ad} · Seviye ${c.lv}</h3><p>Yoldan geçen magmanın <b>%${Math.round(D.frac*100)}</b>'ını çukura saptırır. Çukur dolunca saptırma durur; lav soğudukça boşalır ve <b>taş</b> verir.</p>
-  <div class="rows"><span>Çukur</span><b>${Math.round(c.fill)}/${D.cap}</b><span>Soğuma</span><b>${D.cool}/sn</b></div>
+  <div class="rows keep"><span>Çukur</span><b>${Math.round(c.fill)}/${D.cap}</b><span>Soğuma</span><b>${D.cool}/sn</b></div>
   <div class="btns"><button class="b ice" id="cup" ${!n||S.gold<n.cost?'disabled':''}>${n?n.ad+' · '+n.cost:'En üst seviye'}</button><button class="b" id="csell">Sat · ${Math.floor(c.spent*.5)}</button></div>`;}
 function chanBind(){$('cup').onclick=chanUp;$('csell').onclick=chanSell;}

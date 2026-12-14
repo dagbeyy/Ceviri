@@ -77,7 +77,7 @@ function wallPanel(){
   const w=S.selW,d=WD[w.lv],nx=WD[w.lv+1],rc=wallRep(w);
   return `<h3>${d.ad} · Seviye ${w.lv}${w.gate?' · Lav girişi':''}</h3>
   <p>${w.gate?'Köye ulaşan lavı karşılar: köy can kaybetmez, set hasar alır. ':''}Canavarlar bu evin önünden seti kırmadan geçemez.${d.thorn?' Dikenler vuran canavara '+d.thorn+' hasar yansıtır.':''}</p>
-  <div class="rows"><span>Sağlam</span><b class="${w.hp<w.max*.5?'hp':''}">${Math.ceil(w.hp)}/${w.max}</b><span>Sonraki</span><b>${nx?nx.ad:'—'}</b></div>
+  <div class="rows keep"><span>Sağlam</span><b class="${w.hp<w.max*.5?'hp':''}">${Math.ceil(w.hp)}/${w.max}</b><span>Sonraki</span><b>${nx?nx.ad:'—'}</b></div>
   <div class="btns">${nx?`<button class="b ice" id="wup" ${!canPay(nx)?'disabled':''}>Geliştir · ${costTxt(nx)}</button>`:''}${rc?`<button class="b go" id="wfix" ${S.gold<rc?'disabled':''}>Onar · ${rc}</button>`:''}<button class="b" id="wsell">Sat · ${Math.floor(w.spent*.5*w.hp/w.max)}</button></div>`;
 }
 function wallBind(){if($('wup'))$('wup').onclick=wallUp;if($('wfix'))$('wfix').onclick=wallFix;$('wsell').onclick=wallSell;}

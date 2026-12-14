@@ -92,7 +92,7 @@ function heroPanel(){
   const h=heroAlive();if(!h)return'';
   const c=HUP[S.heroLv],howlOk=S.heroLv>=2,pk=PK()[S.heroPick];
   const have=Object.keys(S.perks||{}).map(k=>(Object.values(PK()).flat().find(p=>p[0]===k)||[,k])[1]);
-  return `<div class="hero"><b>${UD[h.k].ad} · Seviye ${S.heroLv}</b><span>Can ${Math.ceil(h.hp)}/${Math.ceil(h.max)} · Hasar ${Math.round(h.dmg)} · ${h.kills||0} canavar</span></div>
+  return `<div class="hero"><b>Seviye ${S.heroLv}</b><span>Can ${Math.ceil(h.hp)}/${Math.ceil(h.max)} · Hasar ${Math.round(h.dmg)} · ${h.kills||0} canavar</span></div>
   ${pk?`<p class="pick">Yetenek seç:</p><div class="btns perks">${pk.map((p,i)=>`<button class="b go" id="pk${i}"><b>${p[1]}</b><small>${p[2]}</small></button>`).join('')}</div>`:have.length?`<p class="pick">Yetenekler: ${have.join(', ')}</p>`:''}
   <div class="btns"><button class="b ice" id="hup" ${S.heroLv>=HMAX||S.gold<c||pk?'disabled':''}>${S.heroLv>=HMAX?'En üst seviye':'Geliştir · '+c}</button>
   <button class="b aim" id="howl" ${!howlOk||S.howlT>0?'disabled':''}>${!howlOk?abName()+' (Sv 2)':S.howlT>0?abName()+' · '+Math.ceil(S.howlT):abName()+' (E)'}</button></div>`;
