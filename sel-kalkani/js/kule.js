@@ -17,7 +17,7 @@ function step(dt){
     if(e.dead)continue;
     e.slowT-=dt;e.frzT-=dt;
     const f=e.frzT>0?0:e.slowT>0?e.slow:1;
-    const d0=e.d;e.d+=ED[e.k].sp*T*f*dt*rainK();damHold(e,d0);chanDivert(e,d0);if(e.dead)continue;
+    const d0=e.d;e.d+=ED[e.k].sp*T*f*dt*rainK()*lavaK();damHold(e,d0);chanDivert(e,d0);if(e.dead)continue;
     {const ps=e.ps,hl=EV[e.k][1],mv=ED[e.k].sp*T*f*dt*.7;
      for(let j=0;j<ps.length;j+=5){ps[j]+=mv*ps[j+3];if(ps[j]>hl){ps[j]-=2*hl;const v=Math.random()+Math.random()-1;ps[j+1]=v;ps[j+3]=.35+.85*(1-v*v)+Math.random()*.15;}}}
     const p=posAt(e.d);e.x=p[0];e.y=p[1];
@@ -39,7 +39,7 @@ function step(dt){
   }
   for(const t of S.towers){
     const ef=eff(t);if(!ef){t.on=false;continue;}
-    const b=TD[t.k].b;
+    const b=TD[t.k].b;DSRC=t;
     t.cd-=dt;t.spin+=dt*(b==='pulse'?4:b==='aura'?2.5:t.k==='hortum'?6:0);
     if(b==='spray'){flame(t,dt*ef);continue;}
     if(b==='aura'){aura(t,dt*ef);continue;}
@@ -59,15 +59,17 @@ function step(dt){
       const col=t.k==='balon'?'#3c9cf0':t.k==='cig'?'#ffffff':t.k==='hortum'?'#bff5dc':'#4aa3e6';
       for(let i=0;i<s.n;i++){const a=Math.random()*6.28,r=i?T*(.5+Math.random()*.5):0;
         S.shots.push({k:'bomba',col,big:TD[t.k].ev,sx:t.x,sy:t.y-10,tx:tg.x+Math.cos(a)*r,ty:tg.y+Math.sin(a)*r,x:t.x,y:t.y,t:-i*.12,dur:.75,
-          dmg:s.dmg,sp:s.splash,slow:s.slow,frz:s.frz?s.frzT:0,push:s.push,cold:s.cold,from:t.k});}
+          dmg:s.dmg,sp:s.splash,slow:s.slow,frz:s.frz?s.frzT:0,push:s.push,cold:s.cold,from:t.k,tw:t});}
     }else{
       t.n=(t.n||0)+1;
       const two=t.k==='kutup',ox2=two?Math.cos(t.a+1.57)*(t.n%2?5:-5):0,oy2=two?Math.sin(t.a+1.57)*(t.n%2?5:-5):0;
       snd('buz',.16,two?1.25:1.1,t.x);
-      S.shots.push({k:'buz',x:t.x+Math.cos(t.a)*24+ox2,y:t.y+Math.sin(t.a)*24+oy2,tg,dmg:s.dmg,slow:s.slow,frz:s.frz&&t.n%s.frz===0?s.frzT:0,sp:two?720:560});
+      S.shots.push({k:'buz',x:t.x+Math.cos(t.a)*24+ox2,y:t.y+Math.sin(t.a)*24+oy2,tg,dmg:s.dmg,slow:s.slow,frz:s.frz&&t.n%s.frz===0?s.frzT:0,sp:two?720:560,tw:t,area:s.area||0});
     }
   }
+  DSRC=null;
   for(const s of S.shots){
+    DSRC=s.tw||null;
     if(s.k==='bomba'){
       s.t+=dt;if(s.t<0)continue;const p=Math.min(1,s.t/s.dur);
       s.x=s.sx+(s.tx-s.sx)*p;s.y=s.sy+(s.ty-s.sy)*p-Math.sin(p*Math.PI)*T*1.3;
@@ -99,8 +101,11 @@ function step(dt){
       tg.slow=boss?Math.max(s.slow,.7):s.slow;tg.slowT=1.6;
       if(s.frz){tg.frzT=boss?.3:s.frz;txt(tg.x,tg.y-24,'Taşlaştı!','#c8f4ff');snd('tas',.4,1,tg.x);}
       for(let i=0;i<5;i++)part({x:tg.x,y:tg.y,vx:(Math.random()-.5)*80,vy:(Math.random()-.5)*80,c:'#e6fbff',r:2,life:.4});
+      if(s.area){for(const e of foes())if(e!==tg&&!e.dead&&Math.hypot(e.x-tg.x,e.y-tg.y)<s.area){chill(e,s.slow,1.4);hurt(e,s.dmg*.4);}
+        part({t:'ring',x:tg.x,y:tg.y,r:s.area,life:.35,c:'#e6fbff'});}
     }else{s.x+=dx/d*mv;s.y+=dy/d*mv;}
   }
+  DSRC=null;
   S.shots=S.shots.filter(s=>!s.done);
   for(const q of S.drops){
     q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=650*dt;
@@ -120,25 +125,28 @@ function step(dt){
   S.shake=Math.max(0,S.shake-dt);
   for(const t of S.towers)t.fl=Math.max(0,(t.fl||0)-dt);
   stepUnits(dt);stepMons(dt);
-  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);stepSpells(dt);stepChans(dt);stepVill(dt);stepWeather(dt);
+  burnTowers(dt);burnHouses(dt);stepAnimals(dt);volcanoFx(dt);stepHero(dt);stepWalls(dt);stepSpells(dt);stepChans(dt);stepVill(dt);stepWeather(dt);stepBoss(dt);if(isMod('gece'))S.tod=.75;
   if(S.lives<=0){S.lives=0;end(false);return;}
   if(S.active&&!S.spawns.length&&!S.enemies.length&&!S.mons.length){
-    S.active=false;const b=20+S.wave*3;S.gold+=b;if(S.rain>0)S.rainWin=true;saveGame();
-    if(S.wave>best){best=S.wave;setBest(MAP,best);}
+    S.active=false;const b=(20+S.wave*3)*(isMod('fakir')?2:1);S.gold+=b;if(S.rain>0)S.rainWin=true;saveGame();
+    if(S.wave>best&&!S.daily){best=S.wave;setBest(MAP,best);}
     if(S.wave>=MAXW&&!S.endless){end(true);return;}
-    if(S.endless&&S.wave%5===0){S.lives=Math.min(20,S.lives+2);toast('Sonsuz mod: dalga '+S.wave+' geride! +'+b+' altın, köy +2 can');snd('zafer',.45);return;}
+    if(S.endless&&S.wave%5===0){S.lives=Math.min(S.maxL,S.lives+2);toast('Sonsuz mod: dalga '+S.wave+' geride! +'+b+' altın, köy +2 can');snd('zafer',.45);return;}
     toast('Dalga '+S.wave+' durduruldu! +'+b+' altın');snd('zafer',.45);
   }
 }
-const score=()=>S.wave*100+(S.kills||0)*5+S.lives*10;
+const score=()=>Math.round((S.wave*100+(S.kills||0)*5+S.lives*10)*DIFF().sc);
 function end(win){
-  S.over=true;snd(win?'zafer':'gurleme',.8,win?.9:.7);if(win)S.won=true;clearSave();setTimeout(contBtn,0);
-  if(S.wave>best){best=S.wave;setBest(MAP,best);}
-  const sc=score(),old=getScore(MAP),rec=sc>old;if(rec)setScore(MAP,sc);
-  const ps=' Puan: '+sc+(rec?' (yeni rekor!)':' (rekor: '+old+')');
-  $('ovT').textContent=win?'Köy kurtarıldı!':S.endless?'Sonsuz mod bitti':'Köy lavlar altında kaldı';
-  $('ovP').textContent=(win?'20 dalga magmanın hepsini durdurdun. Köy taş gibi soğuk ve güvende. İstersen sonsuz moda devam et: canavarlar her dalgada daha da güçlenir.':S.endless?'Sonsuz modda dalga '+S.wave+'\'e kadar dayandın. En iyi sonucun: dalga '+best+'.':'Dalga '+S.wave+' köyü bastı. En iyi sonucun: dalga '+best+'. Buzla yavaşlat, suyla soğut, yeniden dene!')+ps;
-  $('ovE').hidden=!win;
+  S.over=true;$('boss').hidden=true;snd(win?'zafer':'gurleme',.8,win?.9:.7);if(win)S.won=true;clearSave();setTimeout(contBtn,0);
+  let ps;
+  if(S.daily)ps=endDaily();
+  else{if(S.wave>best){best=S.wave;setBest(MAP,best);}
+    const sc=score(),old=getScore(MAP),rec=sc>old;if(rec)setScore(MAP,sc);
+    ps=' Puan: '+sc+(rec?' (yeni rekor!)':' (rekor: '+old+')');}
+  $('ovS').innerHTML=endStats(win);$('ovS').hidden=false;
+  $('ovT').textContent=S.daily?(win?'Günlük meydan okuma tamam!':'Günlük meydan okuma bitti'):win?'Köy kurtarıldı!':S.endless?'Sonsuz mod bitti':'Köy lavlar altında kaldı';
+  $('ovP').textContent=S.daily?(win?MAXW+' dalgayı bugünün kuralıyla geçtin.':'Dalga '+S.wave+'\'e kadar dayandın.')+ps:(win?MAXW+' dalga magmanın hepsini durdurdun. Köy taş gibi soğuk ve güvende. İstersen sonsuz moda devam et: canavarlar her dalgada daha da güçlenir.':S.endless?'Sonsuz modda dalga '+S.wave+'\'e kadar dayandın. En iyi sonucun: dalga '+best+'.':'Dalga '+S.wave+' köyü bastı. En iyi sonucun: dalga '+best+'. Buzla yavaşlat, suyla soğut, yeniden dene!')+ps;
+  $('ovE').hidden=!win||!!S.daily;
   $('ovD').hidden=true;drawMaps();
   $('ovB').textContent='Tekrar oyna';
   $('ov').hidden=false;ui(true);

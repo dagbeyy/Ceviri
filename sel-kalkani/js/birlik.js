@@ -38,7 +38,7 @@ const isTower=o=>o&&o.cx!=null;
 /* orman: askerlere siper (az hasar), okçulara yükseklik (uzun menzil), canavarları yavaşlatır.
    Ormandaki asker canavarlardan gizlenir: canavar onu ancak çok yaklaşınca fark eder, ilk vuruş pusu olur (2 kat) */
 const inWood=(x,y)=>FOREST.has(Math.floor(x/T)+','+Math.floor(y/T));
-const rangeOf=u=>{const d=defOf(u);return d.range*(!u.mon&&d.ranged&&u.wood?1.3:1);};
+const rangeOf=u=>{const d=defOf(u);return d.range*(!u.mon&&d.ranged&&u.wood?1.3:1)*(u.hero&&d.ice&&perk('menzil')?1.3:1);};
 const reachOf=(u,t)=>rangeOf(u)*T+(isTower(t)?20:t.r)+u.r*.5;
 /* rütbeler: canavar öldürdükçe asker terfi eder, her rütbe can ve hasara +%15 */
 const RANKS=[[0,'Er'],[3,'Onbaşı'],[7,'Çavuş'],[12,'Yüzbaşı'],[20,'Komutan']];
@@ -46,7 +46,7 @@ function promote(u){
   if(u.hero){u.kills=(u.kills||0)+1;return;}
   u.kills=(u.kills||0)+1;let r=0;while(r<RANKS.length-1&&u.kills>=RANKS[r+1][0])r++;
   if(r<=(u.rank||0))return;
-  const d=UD[u.k],m=1+.15*r,old=u.max;u.rank=r;u.max=d.hp*m;u.dmg=d.dmg*m;u.hp=Math.min(u.max,u.hp+(u.max-old)+u.max*.3);
+  const d=UD[u.k],m=1+.15*r,old=u.max;u.rank=r;u.max=uhp(u.k)*m;u.dmg=d.dmg*m;u.hp=Math.min(u.max,u.hp+(u.max-old)+u.max*.3);
   txt(u.x,u.y-44,RANKS[r][1]+'!','#ffd34d');snd('evrim',.35,1.3,u.x);
   for(let i=0;i<2;i++)part({t:'ring',x:u.x,y:u.y-10,r:18+i*12,life:.45+i*.15,c:'#ffd34d'});
   ui(true);
@@ -61,6 +61,8 @@ function makeMons(n){
   if(n>=8)add('balcik',Math.floor((n-5)/3),2.6);
   if(n>=9)add('solucan',Math.floor((n-6)/3.5),3.4);
   for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]];}
+  /* boss: her 5. dalgada (günlük 'Titanlar' kuralında her 3. dalgada) */
+  if(n%(isMod('titan')?3:5)===0)L.splice(L.length/3|0,0,['titan',3]);
   return L;
 }
 function newUnit(k,x,y,o){
@@ -70,6 +72,7 @@ function newUnit(k,x,y,o){
 }
 /* canavar ormanın kenarından çıkar: sol (lav gölünden uzak), üst ya da alt kenar */
 function spawnMon(k,n){
+  if(k==='titan')return spawnTitan(n);
   const d=MD[k],m=Math.pow(1.08,n-1);let x,y;const r=Math.random();
   if(r<.4){x=-T*.6;y=T+Math.random()*(H-2*T);if(Math.abs(y-LY)<T*2.2)y=y<LY?LY-T*2.6:LY+T*2.6;}
   else{x=T*1.5+Math.random()*W*.55;y=r<.7?-T*.7:H+T*.7;}
@@ -84,19 +87,20 @@ function spawnMon(k,n){
 function addMon(k,x,y,n,o){
   const d=MD[k],m=monMul(n);
   const hy=S.houses.length?S.houses[Math.random()*S.houses.length|0].y:EY;
-  const u=newUnit(k,x,y,Object.assign({mon:1,n,hp:d.hp*m,max:d.hp*m,dmg:d.dmg*Math.pow(1.04,n-1),st:'walk',slow:1,slowT:0,frzT:0,gy:hy,d:-1e4,under:!!d.proc,up:0},o));
+  const u=newUnit(k,x,y,Object.assign({mon:1,n,hp:d.hp*m*DIFF().hp,max:d.hp*m*DIFF().hp,dmg:d.dmg*Math.pow(1.04,n-1),st:'walk',slow:1,slowT:0,frzT:0,gy:hy,d:-1e4,under:!!d.proc,up:0},o));
   S.mons.push(u);return u;
 }
 /* sonsuz modda 20. dalgadan sonra canavarlar daha hızlı güçlenir */
 const monMul=n=>Math.pow(1.08,Math.min(n,MAXW)-1)*Math.pow(1.13,Math.max(0,n-MAXW));
 function buyUnit(k){
   if(!S.started||S.over)return;
+  if(isMod('askersiz')){toast('Bugünün kuralı: asker çağrılamaz');return;}
   const d=UD[k],alive=S.units.filter(u=>!u.dead&&!u.hero).length;
   if(alive>=MAXU){toast('En fazla '+MAXU+' asker olabilir');return;}
   const c=ucost(k);if(S.gold<c){toast('Yeterli altın yok');return;}
   S.gold-=c;
   const hs=S.houses.filter(h=>h.burnt<1),h=hs.length?hs[Math.random()*hs.length|0]:{x:W-T*.5,y:EY};
-  const u=newUnit(k,h.x-10,h.y+18);
+  const u=newUnit(k,h.x-10,h.y+18);u.max=u.hp=uhp(k);
   /* toplanma yeri: köyün önü; seçili asker varsa onların yanına */
   const s=S.units.filter(o=>o.sel&&!o.dead);
   if(s.length){u.px=s[0].px+(Math.random()-.5)*40;u.py=s[0].py+(Math.random()-.5)*40;}
@@ -118,20 +122,21 @@ function hurtUnit(u,a,src){
   if(u.hp>0)return;
   u.hp=0;u.dead=true;u.dt=0;u.st='dead';u.sel=false;
   if(u.mon){
-    const d=MD[u.k];S.gold+=d.gold;txt(u.x,u.y-24,'+'+d.gold,'#ffd34d');S.kills=(S.kills||0)+1;if(isNight())S.nightKills=(S.nightKills||0)+1;
+    const d=MD[u.k];S.gold+=d.gold;if(u.boss)bossDown(u);txt(u.x,u.y-24,'+'+d.gold,'#ffd34d');S.kills=(S.kills||0)+1;if(isNight())S.nightKills=(S.nightKills||0)+1;
     if(d.split)for(let i=0;i<2;i++){const c=addMon(d.split,u.x+(i?12:-12),u.y+(Math.random()-.5)*14,u.n,{gy:u.gy,aware:1});c.hit=.15;}
     if(src&&!src.mon&&!src.dead&&UD[src.k])promote(src);
     for(let i=0;i<12;i++)part({t:'flame',x:u.x+(Math.random()-.5)*d.r*2,y:u.y-6-Math.random()*d.r,vx:(Math.random()-.5)*40,vy:-30-Math.random()*30,r:1.2+Math.random()*1.4,life:.6});
     for(let i=0;i<4;i++)part({t:'steam',x:u.x+(Math.random()-.5)*16,y:u.y-10,vx:(Math.random()-.5)*16,vy:-35,c:'#d8dde0',r:6,life:.9});
     snd('tiss',.3,u.k==='golem'?.6:1.1,u.x);
   }else if(u.vil){S.villLost=true;txt(u.x,u.y-30,'Köylü öldü!','#ff8a8a');snd('gurleme',.15,1.9,u.x);}
-  else{txt(u.x,u.y-30,UD[u.k].ad+' düştü','#ff8a8a');snd('gurleme',.18,1.6,u.x);ui(true);}
+  else{noteUnit(u);txt(u.x,u.y-30,UD[u.k].ad+' düştü','#ff8a8a');snd('gurleme',.18,1.6,u.x);ui(true);}
 }
 function damage(tg,a,src){
   if(tg.wall){hurtWall(tg,a,src);return;}
   if(isTower(tg)){if(tg.hp<=0)return;tg.hp=Math.max(0,tg.hp-a*.55);
     part({t:'fire',x:tg.x+(Math.random()-.5)*20,y:tg.y,vx:0,vy:-25,r:3,life:.5});
     if(tg.hp<=0){toast(TD[tg.k].ad+' canavarlar tarafından yakıldı!');snd('alev',.5,1.2,tg.x);ui(true);}return;}
+  if(src&&!src.mon&&tg.mon&&!tg.dead)noteDmg(src,Math.min(a,tg.hp));
   hurtUnit(tg,a,src);
   if(src&&src.hero&&tg.mon)heroHit(src,tg,a);
   if(S.parts.length<230&&a>=2)part({t:'num',x:tg.x+(Math.random()-.5)*12,y:tg.y-30,vx:(Math.random()-.5)*24,vy:-42,life:.65,s:String(Math.round(a)),c:tg.mon?'#fff2c0':'#ff8080'});
@@ -155,12 +160,13 @@ function strike(u){
     if(d.ball){const tx=tg.x,ty=tg.y-4;S.bolts.push({ball:1,x:u.x+Math.cos(u.a)*20,y:u.y-12,sx:u.x,sy:u.y-12,tx,ty,d0:Math.max(1,Math.hypot(tx-u.x,ty-u.y)),tg,dmg:dm,sp:360,src:u,a:u.a,fix:1});
       for(let i=0;i<8;i++)part({t:'steam',x:u.x+Math.cos(u.a)*26,y:u.y-14,vx:Math.cos(u.a)*40+(Math.random()-.5)*30,vy:-20-Math.random()*20,c:'#cfcac2',r:6,life:.8});
       snd('bomba',.35,1.5,u.x);return;}
-    S.bolts.push({fire,holy:!!d.heal,x:u.x+Math.cos(u.a)*12,y:u.y-14,tg,dmg:dm,sp:fire?330:620,src:u,a:u.a});
+    S.bolts.push({fire,holy:!!d.heal,ice:!!d.ice,x:u.x+Math.cos(u.a)*(d.ice?20:12),y:u.y-(d.ice?30:14),tg,dmg:dm,sp:fire?330:d.ice?560:620,src:u,a:u.a});
     snd(d.snd,fire?.32:d.heal?.15:.4,fire?1.2:d.heal?2.2:1.1,u.x);return;
   }
   if(d.pin&&tg.mon&&!MD[tg.k].fly){tg.slow=Math.min(tg.slowT>0?tg.slow:1,.35);tg.slowT=Math.max(tg.slowT,1.3);}
   if(d.splash){for(const m of S.mons)if(seen(m)&&Math.hypot(m.x-tg.x,m.y-tg.y)<d.splash*T)damage(m,m===tg?dm:u.dmg,u);}
   else damage(tg,dm,u);
+  if(u.k==='titan')for(const o of S.units)if(!o.dead&&o!==tg&&Math.hypot(o.x-tg.x,o.y-tg.y)<T*.95)damage(o,dm*.45,u);
   snd(d.snd,u.k==='golem'?.5:.32,u.k==='cin'?1.4:u.k==='barbar'?.9:1,u.x);
 }
 /* ortak hareket/saldırı: hedef varsa menzile kadar yürü ve vur; yoksa (gx,gy) noktasına yürü */
@@ -261,6 +267,7 @@ function stepMons(dt){
         for(let i=0;i<14;i++)part({t:i%2?'flame':'steam',x:b.tx+(Math.random()-.5)*18,y:b.ty-4,vx:(Math.random()-.5)*110,vy:-30-Math.random()*70,c:'#8a7d70',r:i%2?1.6+Math.random():7,life:.6+Math.random()*.4});}
       else if(b.fire){for(const u of S.units)if(!u.dead&&Math.hypot(u.x-b.tx,u.y-b.ty-10)<T*.6)damage(u,b.dmg,b.src);if(isTower(tg)||tg.wall)damage(tg,b.dmg,b.src);
         for(let i=0;i<10;i++)part({t:'flame',x:b.tx+(Math.random()-.5)*10,y:b.ty+8,vx:(Math.random()-.5)*80,vy:(Math.random()-.5)*60-15,r:1.4+Math.random(),life:.45});}
+      else if(b.ice)iceHit(b);
       else if(!tg.dead)damage(tg,b.dmg,b.src);}
     else{b.x+=dx/q*mv;b.y+=dy/q*mv;}
   }
@@ -298,6 +305,8 @@ function holdSel(){const L=selU();if(!L.length)return;const on=!L.every(u=>u.hol
 /* ---------- çizim ---------- */
 const GLOWC=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
   r.addColorStop(0,'rgba(255,120,30,.55)');r.addColorStop(.5,'rgba(255,70,10,.18)');r.addColorStop(1,'rgba(255,40,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return c;})();
+const ICEG=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);
+  r.addColorStop(0,'rgba(190,240,255,.9)');r.addColorStop(.5,'rgba(90,190,255,.3)');r.addColorStop(1,'rgba(60,150,255,0)');g.fillStyle=r;g.fillRect(0,0,32,32);return c;})();
 function drawUnit(g,u,M){
   const d=defOf(u),sh=SHEET[d.sheet||u.k];if(!sh&&!d.proc)return;const D=d.sz,F=d.F||96,AN=d.anc||.618;
   let k=Math.round((Math.PI/2-u.a)/(Math.PI/4));k=((k%8)+8)%8;const mir=k>4,dir=mir?8-k:k;
@@ -358,11 +367,14 @@ function drawUnits(g){
     g.fillStyle=u.sel?'#7ef08a':'#e8c547';g.beginPath();g.moveTo(x,y-13);g.lineTo(x+7,y-10.5);g.lineTo(x,y-8);g.fill();}
   const fy=u=>u.y+(u.mon&&MD[u.k].fly&&!u.dead?2000:0);
   const L=S.units.concat(S.mons,S.vill.filter(v=>!v.hide)).sort((a,b)=>(a.dead?-1:0)-(b.dead?-1:0)||fy(a)-fy(b));
+  drawBossGlow(g);
   const M=g.getTransform();
   for(const u of L)drawUnit(g,u,M);
   for(const b of S.bolts){
     if(b.ball){const p=1-Math.hypot(b.tx-b.x,b.ty-b.y)/b.d0,h=Math.sin(Math.max(0,p)*Math.PI)*b.d0*.22;g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(b.x,b.y+10,4,2,0,0,6.28);g.fill();
       g.fillStyle='#1c1c20';circ(g,b.x,b.y-h,4.5);g.fillStyle='#6a6a72';circ(g,b.x-1.4,b.y-h-1.4,1.6);}
+    else if(b.ice){g.globalCompositeOperation='lighter';g.globalAlpha=.9;g.drawImage(ICEG,b.x-12,b.y-12,24,24);g.globalAlpha=1;g.globalCompositeOperation='source-over';
+      g.save();g.translate(b.x,b.y);g.rotate(b.a);g.fillStyle='#e6fbff';g.beginPath();g.moveTo(8,0);g.lineTo(-3,-3);g.lineTo(-8,0);g.lineTo(-3,3);g.fill();g.restore();}
     else if(b.holy){g.globalCompositeOperation='lighter';g.globalAlpha=.8;g.drawImage(GLOWC,b.x-10,b.y-10,20,20);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#fffbe0';circ(g,b.x,b.y,3);}
     else if(b.fire){g.globalCompositeOperation='lighter';g.drawImage(GLOWC,b.x-14,b.y-14,28,28);g.globalCompositeOperation='source-over';g.fillStyle='#ffd34d';circ(g,b.x,b.y,4);g.fillStyle='#fff6c8';circ(g,b.x,b.y,2);}
     else{g.save();g.translate(b.x,b.y);g.rotate(b.a);g.strokeStyle='#5a3d22';g.lineWidth=2;g.beginPath();g.moveTo(-9,0);g.lineTo(5,0);g.stroke();g.fillStyle='#d9d9d9';g.beginPath();g.moveTo(8,0);g.lineTo(4,-2.5);g.lineTo(4,2.5);g.fill();g.restore();}

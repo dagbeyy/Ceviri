@@ -40,7 +40,7 @@ function damHold(e,d0){
   for(const m of S.dams)if(d0<=m.d-6&&e.d>m.d-12){e.d=Math.max(d0,m.d-12);m.press=1;}
 }
 function stepSpells(dt){
-  for(const k of SPK)if(S.spT[k]>0)S.spT[k]=Math.max(0,S.spT[k]-dt);
+  for(const k of SPK)if(S.spT[k]>0)S.spT[k]=Math.max(0,S.spT[k]-dt*(perk('buyu')?1.4:1)*(SHOP.buyu?1.15:1));
   S.flash=Math.max(0,(S.flash||0)-dt);
   for(const z of S.zaps)z.t-=dt;S.zaps=S.zaps.filter(z=>z.t>0);
   for(const m of S.dams){m.t-=dt;m.up=Math.min(1,m.up+dt*4);

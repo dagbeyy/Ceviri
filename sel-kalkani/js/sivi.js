@@ -108,6 +108,7 @@ function draw(){
     drawAim(g,{x:t.x,y:t.y,aim:[t.x+dx,t.y+dy]},true);
   }
   for(const t of S.towers){drawTower(g,t.x,t.y,t.k,t.lv,t.a,t.spin,t.fl);
+    if(t.sp){const x=t.x+19,y=t.y-19;g.fillStyle='#1a0d08cc';circ(g,x,y,7.5);g.fillStyle=t.sp===1?'#9be7ff':'#ffb03a';g.beginPath();g.moveTo(x,y-5.5);g.lineTo(x+5,y);g.lineTo(x,y+5.5);g.lineTo(x-5,y);g.fill();}
     if(t.hp<100){
       if(t.hp<=0){g.fillStyle='rgba(25,12,6,.6)';circ(g,t.x,t.y,22);g.fillStyle='#ff4a3a';g.font='800 22px Nunito, sans-serif';g.textAlign='center';g.fillText('!',t.x,t.y+8);}
       else if(t.hp<50){g.strokeStyle='#1e1410';g.lineWidth=2;g.beginPath();g.moveTo(t.x-12,t.y-10);g.lineTo(t.x-3,t.y-1);g.lineTo(t.x-8,t.y+8);g.moveTo(t.x+10,t.y-12);g.lineTo(t.x+4,t.y-3);g.stroke();}

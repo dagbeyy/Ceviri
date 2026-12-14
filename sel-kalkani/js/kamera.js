@@ -99,11 +99,11 @@ function tap(e){
   const tw=towerAt(x,y);
   if(tw){S.sel=tw;S.build=null;S.selW=null;snd('tik',.35);ui(true);return;}
   if(S.build){
-    const d=TD[S.build];
+    const d=TD[S.build],c=tcost(S.build);
     if(!canBuild(x,y)){toast('Buraya kurulamaz');return;}
-    if(S.gold<d.cost){toast('Yeterli altın yok');return;}
-    S.gold-=d.cost;snd('kur',.55,1,x*T);
-    S.towers.push({k:S.build,cx:x,cy:y,x:x*T+T/2,y:y*T+T/2,lv:1,spent:d.cost,cd:0,a:-1.57,spin:0,fl:0,aim:null,hp:100,near:nearOf(x*T+T/2,y*T+T/2)});
+    if(S.gold<c){toast('Yeterli altın yok');return;}
+    S.gold-=c;snd('kur',.55,1,x*T);
+    S.towers.push({k:S.build,cx:x,cy:y,x:x*T+T/2,y:y*T+T/2,lv:1,spent:c,cd:0,a:-1.57,spin:0,fl:0,aim:null,hp:100,near:nearOf(x*T+T/2,y*T+T/2)});
     part({t:'ring',x:x*T+T/2,y:y*T+T/2,r:30,life:.35,c:'#ffffff'});
     ui(true);
   }else clearSel();
@@ -117,8 +117,11 @@ $('pause').onclick=()=>{S.paused=!S.paused;ui();};
 $('snd').onclick=togSfx;$('mus').onclick=togMus;auBtns();
 addEventListener('pointerdown',auInit,{capture:true});addEventListener('keydown',auInit,{capture:true});
 $('ovE').onclick=()=>{S.over=false;S.endless=true;$('ov').hidden=true;$('ovE').hidden=true;toast('Sonsuz mod! Canavarlar her dalgada daha güçlü');ui(true);};
-$('ovC').onclick=()=>{if(!loadGame())return;$('ovE').hidden=true;$('ovC').hidden=true;$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;toast('Kayıt yüklendi: dalga '+S.wave);ui(true);};
-$('ovB').onclick=()=>{$('ovE').hidden=true;$('ovC').hidden=true;setTimeout(()=>toast('Haritayı sürükleyerek kaydırabilirsin'),2500);if(S.over||pickMap!==MAP){buildMap(pickMap);reset();}$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;ui(true);};
+$('ovC').onclick=()=>{if(!loadGame())return;$('ovE').hidden=true;$('ovC').hidden=true;$('ovS').hidden=true;$('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;toast('Kayıt yüklendi: dalga '+S.wave);ui(true);};
+function go(daily){if(!startRun(daily))return;$('ovE').hidden=true;$('ovC').hidden=true;$('ovS').hidden=true;
+  setTimeout(()=>toast(daily?'Bugünün kuralı: '+modOf(S.daily.m)[1]:'Haritayı sürükleyerek kaydırabilirsin'),daily?600:2500);
+  $('ov').hidden=true;camAnim=null;Z=startZ();CX=HX0;CY=H/2;cam();S.started=true;ui(true);}
+$('ovB').onclick=()=>go(false);$('ovG').onclick=()=>go(true);
 const de=document.documentElement,fsOk=!!(de.requestFullscreen||de.webkitRequestFullscreen);
 if(!fsOk)$('fs').hidden=true;
 function fs(){
@@ -164,7 +167,7 @@ function resize(){
   vw=ROT?innerHeight:innerWidth;vh=ROT?innerWidth:innerHeight;dpr=Math.min(2,devicePixelRatio||1);
   app.style.width=vw+'px';app.style.height=vh+'px';app.classList.toggle('cmp',vh<=560||vw<=700);app.style.setProperty('--rw',innerWidth+'px');
   C.width=Math.round(vw*dpr);C.height=Math.round(vh*dpr);
-  const bh=$('bar').offsetHeight,ah=vh-bh-8;
+  const bh=$('bar').offsetHeight,ah=vh-bh-8;app.style.setProperty('--bh',bh+'px');
   sc0=Math.min(vw/W,ah/H);VT=bh;vcx=vw/2;vcy=(bh+vh)/2;
   {const m=(vw/sc0-W)/2;VK=Math.max(1,Math.min(1.5,1+(m-1.2*T)/(4*T)));HX0=W/2-Math.max(0,Math.min(3.4*T-m,1.6*T,m));}
   FIT0={L:HX0-vcx/sc0,R:HX0+(vw-vcx)/sc0,T:H/2-vcy/sc0,B:H/2+(vh-vcy)/sc0};

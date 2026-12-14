@@ -46,9 +46,22 @@ function st(t){
   const d=TD[t.k];
   if(d.ev)return{dmg:d.dmg,range:d.range*T,rate:d.rate||0,slow:d.slow||0,push:(d.push||0)*T,splash:(d.splash||0)*T,frz:d.frz||0,frzT:d.frzT||0,n:d.n||1,cone:d.cone||.42,cold:d.cold||1,ice:!!d.ice};
   const l=t.lv-1;
-  return{dmg:d.dmg*Math.pow(1.6,l)*(t.k==='su'&&S.rain>0?1.3:1),range:(d.range+.3*l)*T,rate:d.rate*Math.pow(.88,l),slow:t.k==='buz'?[.55,.45,.35][l]:t.k==='bomba'?.6:0,push:t.k==='ruzgar'?(.9+.35*l)*T:0,
+  const o={dmg:d.dmg*Math.pow(1.6,l)*(t.k==='su'&&S.rain>0?1.3:1),range:(d.range+.3*l)*T,rate:d.rate*Math.pow(.88,l),slow:t.k==='buz'?[.55,.45,.35][l]:t.k==='bomba'?.6:0,push:t.k==='ruzgar'?(.9+.35*l)*T:0,
     splash:(1.1+.15*l)*T,frz:t.k==='buz'&&t.lv===3?3:0,frzT:.9,n:1,cone:.42,cold:t.k==='su'?2:1,ice:false};
+  const sp=t.k+(t.sp||0);
+  if(sp==='buz1')o.area=T*.95;else if(sp==='buz2'){o.frz=2;o.frzT=1.2;o.dmg*=1.5;}
+  else if(sp==='su1'){o.cone=.62;o.range+=T*.5;}else if(sp==='su2'){o.dmg*=2;o.cone=.26;o.range+=T;}
+  else if(sp==='ruzgar1')o.push*=1.6;else if(sp==='ruzgar2'){o.dmg*=4;o.rate*=.8;}
+  else if(sp==='bomba1'){o.n=3;o.dmg*=.6;}else if(sp==='bomba2'){o.dmg*=2.2;o.splash*=1.3;o.rate*=1.25;}
+  return o;
 }
+/* uzmanlaşma: 3. seviyedeki temel taret iki yoldan birini seçer (evrimleşme yerine) */
+const SPEC={buz:[['Kar Fırtınası','Vurduğu yerin çevresindeki bütün magmayı da yavaşlatır ve soğutur'],['Donduran','Her ikinci atışta taşa çevirir, %50 fazla hasar']],
+  su:[['Geniş Hortum','Çok daha geniş su konisi, +0,5 kare menzil'],['Basınçlı Jet','2 kat hasar, dar koni, +1 kare menzil']],
+  ruzgar:[['Kasırga Halkası','Magmayı %60 daha geriye savurur'],['Fırtına Bıçağı','4 kat hasar, %20 sık üfler']],
+  bomba:[['Saçma Bomba','Aynı anda 3 bomba atar (her biri biraz zayıf)'],['Dev Bomba','2,2 kat hasar, %30 geniş alan, biraz yavaş']]};
+const specCost=t=>Math.round(TD[t.k].cost*1.5);
+const specName=t=>t.sp?SPEC[t.k][t.sp-1][0]:'';
 const upCost=t=>TD[t.k].ev||t.lv>=3?0:Math.round(TD[t.k].cost*(t.lv===1?.8:1.3));
 const sellVal=t=>Math.round(t.spent*.7);
 function makeWave(n){
@@ -64,15 +77,15 @@ function makeWave(n){
 
 /* ---------- durum ---------- */
 let S,best=0,pickMap=0;
-const getBest=m=>{try{return +localStorage.getItem('magmaRekor'+m)||0}catch(e){return 0}};
-const setBest=(m,v)=>{try{localStorage.setItem('magmaRekor'+m,v)}catch(e){}};
-const getScore=m=>{try{return +localStorage.getItem('magmaPuan'+m)||0}catch(e){return 0}};
-const setScore=(m,v)=>{try{localStorage.setItem('magmaPuan'+m,v)}catch(e){}};
+const getBest=m=>{try{return +localStorage.getItem('magmaRekor'+m+dsuf(RUN.diff))||0}catch(e){return 0}};
+const setBest=(m,v)=>{if(S.daily)return;try{localStorage.setItem('magmaRekor'+m+dsuf(S.diff),v)}catch(e){}};
+const getScore=m=>{try{return +localStorage.getItem('magmaPuan'+m+dsuf(RUN.diff))||0}catch(e){return 0}};
+const setScore=(m,v)=>{if(S.daily)return;try{localStorage.setItem('magmaPuan'+m+dsuf(S.diff),v)}catch(e){}};
 try{pickMap=Math.min(MAPS.length-1,+localStorage.getItem('magmaHarita')||0)}catch(e){}
 function reset(){
   best=getBest(MAP);
   S={gold:MAPS[MAP].gold+90,units:[],mons:[],bolts:[],box:null,ordLine:null,lives:20,wave:0,towers:[],enemies:[],shots:[],parts:[],drops:[],wets:[],spawns:[],t:0,speed:1,paused:false,
-     over:false,started:false,endless:false,kills:0,bld:{},plots:{},villP:false,trades:0,diverted:0,cast:{},zap5:false,villLost:false,nightKills:0,won:false,rain:0,tod:.08,rainWin:false,wood:30,stone:10,vill:[],vT:VREV,chans:[],selC:null,chanMode:false,dams:[],storms:[],zaps:[],spT:{buz:0,toprak:0,yildirim:0},spell:null,flash:0,quarries:[],sel:null,build:null,walls:[],selW:null,wallMode:false,heroLv:0,heroT:0,perks:{},heroPick:0,howlT:0,heroDead:0,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
+     over:false,started:false,endless:false,kills:0,maxL:20,tdm:{},lavaK:0,bld:{},plots:{},villP:false,trades:0,diverted:0,cast:{},zap5:false,villLost:false,nightKills:0,won:false,rain:0,tod:.08,rainWin:false,wood:30,stone:10,vill:[],vT:VREV,chans:[],selC:null,chanMode:false,dams:[],storms:[],zaps:[],spT:{buz:0,toprak:0,yildirim:0},spell:null,flash:0,quarries:[],sel:null,build:null,walls:[],selW:null,wallMode:false,heroLv:0,heroT:0,perks:{},heroPick:0,howlT:0,heroDead:0,aiming:null,merging:null,hover:null,hw:null,shake:0,active:false};
   ER.fill(0);WET.fill(0);WW.fill(0);E.clearRect(0,0,W,H);
   S.houses=HOUSES.map(([x,y,c])=>({x:x*T,y:y*T,c,fire:0,burnt:0,lit:0}));
   S.slots=wallSlots();
@@ -80,6 +93,7 @@ function reset(){
   animalGrid();makeAnimals();
   /* başlangıçta köyü iki şövalye bekler */
   for(let i=0;i<2;i++){const u=newUnit('sovalye',W-T*2.4,H/2+(i?20:-20));u.a=Math.PI;S.units.push(u);}
+  applyRun();
   ui(true);
 }
 
@@ -92,7 +106,7 @@ const canBuild=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&!BLOCK.has(x+','+y)&&!FOREST.h
 function circ(g,x,y,r){g.beginPath();g.arc(x,y,r,0,6.2832);g.fill();}
 
 function spawn(k,n,d,mul){
-  const p=posAt(d),hp=ED[k].hp*Math.pow(1.11,n-1)*(mul||1);
+  const p=posAt(d),hp=ED[k].hp*Math.pow(1.11,n-1)*(mul||1)*DIFF().hp;
   let ci=CORN.findIndex(c=>c.d>d);if(ci<0)ci=CORN.length;
   const hl=EV[k][1],N=PN[k],ps=new Float32Array(N*5);
   for(let j=0;j<N;){
@@ -105,11 +119,12 @@ function spawn(k,n,d,mul){
   if(k==='tsunami'&&!d)snd('gurleme',.9,.8,0);
 }
 function hurt(e,a){
-  if(e.mon){hurtUnit(e,a);return;}
+  if(e.mon){if(DSRC&&!e.dead)noteDmg(DSRC,Math.min(a,e.hp));hurtUnit(e,a);return;}
   if(e.dead)return;
+  if(DSRC)noteDmg(DSRC,Math.min(a,e.hp));
   e.hp-=a;
   if(e.hp<=0){
-    e.dead=true;const d=ED[e.k];S.gold+=d.gold;txt(e.x,e.y-10,'+'+d.gold,'#ffd34d');
+    e.dead=true;S.lavaK=(S.lavaK||0)+1;const d=ED[e.k];S.gold+=d.gold;txt(e.x,e.y-10,'+'+d.gold,'#ffd34d');
     for(let i=0;i<8;i++)part({x:e.x,y:e.y,vx:(Math.random()-.5)*170,vy:(Math.random()-.5)*170,c:i%2?'#5b524e':'#3a3330',r:2+Math.random()*3,life:.7});
     for(let i=0;i<4;i++)part({t:'steam',x:e.x+(Math.random()-.5)*16,y:e.y,vx:(Math.random()-.5)*20,vy:-40,c:'#d8dde0',r:6,life:.9});
     if(e.k==='dev')for(let i=0;i<3;i++)spawn('damla',e.n,Math.max(0,e.d-i*14),.6);

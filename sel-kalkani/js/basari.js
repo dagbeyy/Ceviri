@@ -4,7 +4,7 @@ const ACH=[
   ['avci','Canavar Avcısı','Bir oyunda 100 canavar öldür',()=>S.kills>=100],
   ['kurt','Kurt Sürüsü','Kahramanınla 50 canavar öldür',()=>S.units.some(u=>u.hero&&(u.kills||0)>=50)],
   ['rutbe','Komutan','Bir askerini Komutan rütbesine çıkar',()=>S.units.some(u=>!u.dead&&u.rank>=4)],
-  ['saglam','Dokunulmaz Köy','10 dalgayı hiç can kaybetmeden geç',()=>S.wave>=10&&!S.active&&S.lives>=20],
+  ['saglam','Dokunulmaz Köy','10 dalgayı hiç can kaybetmeden geç',()=>S.wave>=10&&!S.active&&S.lives>=S.maxL],
   ['kurtarici','Köyün Kurtarıcısı','20 dalgayı bitir',()=>S.won],
   ['sonsuz','Sonsuzluğa','Sonsuz modda 30. dalgaya ulaş',()=>S.endless&&S.wave>=30],
   ['kale','Kale Gibi','Bir seti kale duvarına geliştir',()=>S.walls.some(w=>w.hp>0&&w.lv>=3)],
@@ -17,7 +17,11 @@ const ACH=[
   ['zengin','Zengin Köy','Aynı anda 200 odun ve 200 taş biriktir',()=>S.wood>=200&&S.stone>=200],
   ['dost','Köylü Dostu','8 dalga boyunca hiç köylü kaybetme',()=>S.wave>=8&&!S.active&&!S.villLost],
   ['gece','Gece Bekçisi','Gece 20 canavar öldür',()=>(S.nightKills||0)>=20],
-  ['yagmur','Yağmur Duası','Yağmurda bir dalgayı bitir',()=>S.rainWin]
+  ['yagmur','Yağmur Duası','Yağmurda bir dalgayı bitir',()=>S.rainWin],
+  ['titan','Titan Avcısı','Bir Lav Titanı yen',()=>(S.bossKills||0)>=1],
+  ['zor','Demir İrade','Zor seviyede bir haritayı kazan',()=>S.won&&S.diff===2&&!S.daily],
+  ['gunluk','Günün Kahramanı','Bir günlük meydan okumayı kazan',()=>S.won&&!!S.daily],
+  ['yildiz','Yıldız Toplayıcı','Toplam 15 yıldız kazan',()=>starsTotal()>=15]
 ];
 let ACHD={};try{ACHD=JSON.parse(localStorage.getItem('magmaBasari')||'{}')}catch(e){}
 const achN=()=>ACH.filter(a=>ACHD[a[0]]).length;

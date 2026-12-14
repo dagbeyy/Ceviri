@@ -9,7 +9,7 @@ function startWave(){
   for(const[k,g]of makeWave(S.wave)){S.spawns.push({k,n:S.wave,t});t+=g;}
   let tm=S.t+3;for(const[k,g]of makeMons(S.wave)){S.spawns.push({k,n:S.wave,t:tm});tm+=g;}
   rainRoll();
-  if(S.wave%5===0)toast('Dalga '+S.wave+': Dev lav seli geliyor!');
+  if(S.wave%(isMod('titan')?3:5)===0)toast('Dalga '+S.wave+': Lav Titanı'+(S.wave%5===0?' ve dev lav seli':'')+' geliyor!');
   else if(S.endless)toast('Sonsuz mod: dalga '+S.wave);
   ui(true);
 }

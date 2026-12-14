@@ -71,6 +71,12 @@ dokusu giydirilerek yapıldı. Modellerin kendi animasyonlarından (Idle, Walkin
 poly.pizza; GitHub kopyası mpark070/blender-render-farm `studio/blender/animals/Wolf.glb`), binici KayKit Barbarian (CC0).
 Binici kurdun gövde kemiğine oturtuldu, eyer örtüsü eklendi; Idle, Gallop, Attack ve Death animasyonlarından 5 yön × 8 kare render edildi.
 
+## Kahraman: Buz Büyücüsü (CC0)
+
+`birlik/buzbuyucu.webp`: **KayKit Adventurers** Mage modeli (CC0, yukarıdaki paket), asası (2H_Staff) ile;
+Idle, Walking_A, Spellcast_Shoot ve Death_A animasyonlarından 5 yön × 8 kare render edildi. Lav Titanı boss'u lav golemi
+görselinin büyütülmüş halidir (ek dosya yok).
+
 ## Setler (CC0)
 
 `set.webp`: Three.js ile modellenip render edildi. Dokular Poly Haven'dan (CC0, GitHub zuujis-cc0 kopyaları):

@@ -1,7 +1,8 @@
 /* Çekirdek: tuval, ölçüler, kamera değişkenleri ve haritalar */
 const $=id=>document.getElementById(id);
 const C=$('c'),X=C.getContext('2d');
-const COLS=26,ROWS=16,VC=COLS-1,T=60,W=COLS*T,H=ROWS*T,MAXW=20,AIMR=T*1.15;
+const COLS=26,ROWS=16,VC=COLS-1,T=60,W=COLS*T,H=ROWS*T,AIMR=T*1.15;
+let MAXW=20;
 let vw=0,vh=0,dpr=1,sc=1,ox=0,oy=0,sc0=1,Z=1,CX=W/2,CY=H/2,VT=0,vcx=0,vcy=0,camAnim=null,camBusy=0,FIT={L:0,T:0,R:W,B:H},FIT0=FIT;
 const MX=T*4,MY=T*3;
 /* volkan: ölçeği ve kraterin x konumu (lav yarığının ucu yolun başına, x=-0.1T'ye gelir) */

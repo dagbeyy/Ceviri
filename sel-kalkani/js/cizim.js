@@ -157,7 +157,7 @@ function drawMap(g,tm){
   band(ER,b=>'rgba(28,18,12,'+(b*.1)+')');
   g.globalCompositeOperation='lighter';band(WET,b=>'rgba(255,'+(40+b*12)+',10,'+(b*.025)+')');g.globalCompositeOperation='source-over';
   // köy
-  const lvl=(20-Math.max(0,S.lives))/20;
+  const lvl=Math.max(0,(S.maxL-Math.max(0,S.lives))/S.maxL);
   g.fillStyle='rgba(255,245,190,.07)';g.fillRect(VC*T,0,T,H);
   if(lvl>0){/* köye taşan lav gölü */
     const R=T*(.6+lvl*2.6),gr=g.createRadialGradient(15.2*T,EY,4,15.2*T,EY,R);
