@@ -70,15 +70,20 @@ function buildChunk(lv,cx,cy){
 /* görünen karoları hazırla; eksik olanlar için başka seviyedeki karolar geçici olarak kullanılır */
 let chLv=-1,chVer=0;
 /* karolar kamera değişince ekran boyutunda iki tuvale birleştirilir; her karede yalnızca bu iki tuval basılır */
-const VB={k:'',a:document.createElement('canvas'),b:document.createElement('canvas')};
+const VB={k:'',p:'',a:document.createElement('canvas'),b:document.createElement('canvas')};
 function viewBG(g,CHS){
   const m=g.getTransform(),cv=g.canvas,k=[m.a,m.d,m.e,m.f,cv.width,cv.height,chVer,CHS.length].join();
-  if(k!==VB.k){VB.k=k;
-    for(const[c,p]of[[VB.a,'c1'],[VB.b,'c2']]){if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height;}
-      const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(m);
-      for(const e of CHS)x.drawImage(e[p],e.x,e.y,e.w,e.w);}}
+  /* kamera hareket ederken karolar doğrudan basılır; durunca ekran boyu tuvale bir kez birleştirilir */
+  if(k===VB.k)return true;
+  if(k!==VB.p){VB.p=k;return false;}
+  VB.k=k;
+  for(const[c,p]of[[VB.a,'c1'],[VB.b,'c2']]){if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height;}
+    const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(m);
+    for(const e of CHS)x.drawImage(e[p],e.x,e.y,e.w,e.w);}
+  return true;
 }
 function blitV(g,c){g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(c,0,0);g.restore();}
+function bgLayer(g,CHS,cached,c,p){if(cached)blitV(g,c);else for(const e of CHS)g.drawImage(e[p],e.x,e.y,e.w,e.w);}
 function chunksFor(){
   chFrame++;
   const key=[dpr,sc0,MAP,Object.keys(IMG).filter(n=>!n.startsWith('b_')&&ok(n)).length].join();
@@ -105,7 +110,10 @@ function chunksFor(){
   fb.sort((p,q)=>p.lv-q.lv);
   /* eski karoları at (bellek sınırı) */
   const cap=Math.max(36,((cx1-cx0+3)*(cy1-cy0+3))*1.3|0);
-  if(CH.size>cap){const L=[...CH.entries()].sort((p,q)=>p[1].used-q[1].used);for(let i=0;i<L.length&&CH.size>cap;i++)if(L[i][1].used<chFrame)CH.delete(L[i][0]);}
+  /* en kaba seviye (0) karoları tüm haritayı kapsar ve hiç atılmaz: yeni karo hazırlanırken boşluk yerine bulanık hali görünür */
+  if(CH.size>cap){const L=[...CH.entries()].filter(q=>q[1].lv!==0).sort((p,q)=>p[1].used-q[1].used);for(let i=0;i<L.length&&CH.size>cap;i++)if(L[i][1].used<chFrame)CH.delete(L[i][0]);}
+  if(!busy&&!back.length&&lv!==0){const c0=CPX/(dpr*sc0);let n=0;
+    for(let cy=Math.floor(FIT.T/c0);cy<=Math.floor(FIT.B/c0)&&!n;cy++)for(let cx=Math.floor(FIT.L/c0);cx<=Math.floor(FIT.R/c0)&&!n;cx++)if(!CH.has('0:'+cx+':'+cy)){buildChunk(0,cx,cy).used=chFrame-1;n++;}}
   return fb.concat(vis);
 }
 /* volkan: sol kenarda, krateri VPX'te; lav yarığı yolun başına (x=-0.7T) akar.
@@ -137,9 +145,9 @@ function volcanoFx(dt){
 function drawMap(g,tm){
   const CHS=chunksFor();
   const x0=Math.floor(FIT0.L/T)-1,x1=Math.ceil(FIT0.R/T)+1;
-  viewBG(g,CHS);blitV(g,VB.a);
+  const vc=viewBG(g,CHS);bgLayer(g,CHS,vc,VB.a,'c1');
   g.globalCompositeOperation='multiply';g.drawImage(EC,0,0,W,H);g.globalCompositeOperation='source-over';
-  blitV(g,VB.b);
+  bgLayer(g,CHS,vc,VB.b,'c2');
   drawVolcano(g,tm);
   // kömürleşme ve sıcak iz
   g.lineCap='round';g.lineWidth=T*.84;

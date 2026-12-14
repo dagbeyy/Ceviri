@@ -176,3 +176,20 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
 #app.tray .spells{display:none}
 #app:has(#ov:not([hidden])) .bar,#app:has(#ov:not([hidden])) .spells,#app:has(#ov:not([hidden])) .zoom,#app:has(#ov:not([hidden])) #mini,#app:has(#ov:not([hidden])) .tut{visibility:hidden}
+/* telefon: üst çubuk tek ince satır */
+#app.cmp .bar{flex-wrap:nowrap;gap:4px;padding:3px 5px;background:linear-gradient(#0b2f4af2,#0b2f4ae0)}
+#app.cmp .chips{gap:3px}
+#app.cmp .chip{width:36px;height:36px;border-radius:7px;border-width:1.5px}
+#app.cmp .chip canvas{width:26px;height:26px;margin-top:-7px}
+#app.cmp .chip small{font-size:9px}
+#app.cmp .stats{flex-wrap:nowrap;gap:3px}
+#app.cmp .stat{padding:0 5px;border-radius:7px}
+#app.cmp .stat b{font-size:14px}
+#app.cmp .ctl{flex-wrap:nowrap;gap:3px}
+#app.cmp button.b{min-height:32px;padding:0 7px;font-size:12px;border-radius:8px}
+#app.cmp button.ic,#app.cmp #pause,#app.cmp #fs{width:32px}
+#app.cmp button.ic svg{width:18px;height:18px}
+#app.cmp .ctl>*,#app.cmp .chips>*{flex-shrink:0}
+@media(max-width:620px){#app.cmp #ucount,#app.cmp .stat:has(#ucount){display:none}}
+@media(max-width:620px){#app.cmp #next{font-size:0;width:40px;padding:0}#app.cmp #next::before{content:'▶';font-size:15px}}
+@media(max-width:620px){#app.cmp .chip{width:33px;height:34px}#app.cmp .stat{padding:0 3px}#app.cmp .bar{gap:3px}}

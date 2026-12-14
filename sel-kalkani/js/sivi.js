@@ -90,7 +90,8 @@ function drawAim(g,t,strong){
 }
 function draw(){
   const g=X,tm=performance.now()/1000;
-  g.setTransform(1,0,0,1,0,0);
+  /* her karede önce temizle: hazır olmayan karo yerinde eski kare izi kalmasın */
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#4d7a33';g.fillRect(0,0,g.canvas.width,g.canvas.height);
   g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
   if(S.shake>0)g.translate((Math.random()-.5)*S.shake*24,(Math.random()-.5)*S.shake*24);
   field();
