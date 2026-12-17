@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "EkranCevirmen"
 include(":app")
+include(":pptxpdf")
+include(":pptxcekirdek")

@@ -34,17 +34,24 @@ jobs:
       - name: APK derle
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug --no-daemon -PsurumNo=${{ github.run_number }}
+          ./gradlew testDebugUnitTest :pptxcekirdek:test assembleDebug --no-daemon -PsurumNo=${{ github.run_number }}
       - name: APK'yı doğrula
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -vE "^WARNING"
           "$BT/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -E "^package|sdkVersion|targetSdk|native-code"
           ls -la app/build/outputs/apk/debug/
+          "$BT/apksigner" verify pptxpdf/build/outputs/apk/debug/pptxpdf-debug.apk
+          "$BT/aapt2" dump badging pptxpdf/build/outputs/apk/debug/pptxpdf-debug.apk | grep -E "^package|sdkVersion|targetSdk"
+          ls -la pptxpdf/build/outputs/apk/debug/
       - uses: actions/upload-artifact@v4
         with:
           name: EkranCevirmen-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PptxPdf-apk
+          path: android/pptxpdf/build/outputs/apk/debug/pptxpdf-debug.apk
       - name: APK içeriği (en büyük dosyalar)
         run: unzip -l app/build/outputs/apk/debug/app-debug.apk | sort -k1 -n -r | head -20
 
@@ -54,10 +61,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk EkranCevirmen.apk
+          cp pptxpdf/build/outputs/apk/debug/pptxpdf-debug.apk PptxPdf.apk
           # Uygulama bu dosyaya bakıp güncelleme olup olmadığını anlar
           echo "${{ github.run_number }}" > surum.txt
           gh release delete son-surum --cleanup-tag --yes || true
-          gh release create son-surum EkranCevirmen.apk surum.txt \
+          gh release create son-surum EkranCevirmen.apk PptxPdf.apk surum.txt \
             --title "Ekran Çevirmen (sürüm ${{ github.run_number }})" \
-            --notes "Telefona kurmak için aşağıdaki EkranCevirmen.apk dosyasına dokun." \
+            --notes "Telefona kurmak için aşağıdaki EkranCevirmen.apk dosyasına dokun. PowerPoint → PDF çevirici için PptxPdf.apk." \
             --target "${{ github.sha }}" --latest

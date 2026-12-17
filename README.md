@@ -1,5 +1,7 @@
 # Ekran Çevirmen
 
+> Bu depoda ayrıca bir Android **PPTX → PDF** çevirici var: [android/pptxpdf](android/pptxpdf/README.md)
+
 Ekranda bir alan seç → yazıyı okusun (OCR) → çevirsin → çeviriyi alanın yanında göstersin.
 Oyun, video altyazısı, resim içindeki yazı, kopyalanamayan metinler için birebir.
 

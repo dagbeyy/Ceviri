@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Sayfa -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,30h24l10,10v36a3,3 0,0 1,-3 3h-31a3,3 0,0 1,-3 -3v-43a3,3 0,0 1,3 -3z" />
+    <path android:fillColor="#F2C2B3" android:pathData="M62,30v10h10z" />
+    <!-- Slayt -->
+    <path android:fillColor="#C43E1C" android:pathData="M41,45h26v15h-26z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M44,49h12v2h-12z M44,54h18v2h-18z" />
+    <!-- PDF yazısı yerine çizgiler -->
+    <path android:fillColor="#C43E1C" android:pathData="M41,65h26v3h-26z M41,71h18v3h-18z" />
+</vector>
