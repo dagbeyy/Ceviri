@@ -36,7 +36,7 @@ import android.widget.TextView;
 import java.util.Calendar;
 import java.util.Random;
 
-/** Kurdu diğer uygulamaların üstünde tutar. Ekranı okumaz; internete yalnızca Asistan, API anahtarı girilmişse çıkar. */
+/** Kurdu diğer uygulamaların üstünde tutar. Ekranı okumaz; internete yalnızca Asistan bir soru için çıkar. */
 public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici {
     static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU";
     static final int EN_KUCUK = 48, EN_BUYUK = 128, NORMAL_BOY = 76;

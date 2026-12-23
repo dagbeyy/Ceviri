@@ -33,6 +33,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon -PsurumNo=${{ github.run_number }}
           cp app/build/outputs/apk/debug/app-debug.apk Kurt.apk
+      - name: Hava ve Vikipedi servislerini dene
+        continue-on-error: true
+        run: |
+          U="User-Agent: KurtAsistan/1.0 (https://github.com/dagbeyy/Ceviri)"
+          curl -sS -m 20 -H "$U" "https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=%C4%B1sparta" | jq -c '.results[0]|{name,latitude,longitude}'
+          curl -sS -m 20 -H "$U" "https://api.open-meteo.com/v1/forecast?latitude=39.92&longitude=32.85&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2" | jq -c '{current,daily}'
+          for K in kara%20delik Atat%C3%BCrk; do curl -sS -m 20 -H "$U" "https://tr.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=2&gsrsearch=$K" | jq -c '.query.pages[]|{title,extract}'; done
       - uses: actions/upload-artifact@v4
         with:
           name: Kurt-apk

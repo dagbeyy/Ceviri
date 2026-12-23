@@ -103,9 +103,9 @@ public final class MainActivity extends Activity {
 
         sutun.addView(yazi("Dokun: sev, acıktıysa besle\nÇift dokun: sesle sor\nBasılı tut: Claude'u aç\nSürükle: yerini değiştir", 16), genis(20));
         sutun.addView(yazi("Şunları kendi yapar: \"saat kaç\", \"10 dakika sayaç kur\", \"7 buçuğa alarm kur\", \"feneri aç\", "
-                + "\"YouTube'u aç\", \"pil kaç\", \"not al süt alınacak\", \"notlarımı oku\", \"Google'da kurt resmi ara\". Gerisini Claude'a götürür.", 16), genis(16));
+                + "\"YouTube'u aç\", \"pil kaç\", \"not al süt alınacak\", \"notlarımı oku\", \"Ankara'da hava nasıl\", \"12 çarpı 8 kaç\", \"Atatürk kimdir\", \"sesi kıs\", \"müziği durdur\". Gerisini Claude'a götürür.", 16), genis(16));
         anahtarAlani(sutun);
-        sutun.addView(yazi("Kurt ekranını okuyamaz. Mikrofonu yalnızca çift dokununca, telefonun kendi ses tanıma penceresi açar.", 14), genis(16));
+        sutun.addView(yazi("Kurt ekranını okuyamaz. Mikrofonu yalnızca çift dokununca, telefonun kendi ses tanıma penceresi açar. Hava için Open-Meteo'ya, bilgi için Vikipedi'ye bağlanır.", 14), genis(16));
 
         ScrollView kaydir = new ScrollView(this);
         kaydir.setFillViewport(true);

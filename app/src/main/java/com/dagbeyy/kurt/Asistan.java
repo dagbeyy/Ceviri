@@ -11,11 +11,13 @@ import android.content.pm.ResolveInfo;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
+import android.media.AudioManager;
 import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.AlarmClock;
 import android.speech.tts.TextToSpeech;
+import android.view.KeyEvent;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -27,6 +29,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -93,15 +96,20 @@ final class Asistan {
                 cevap("Pil yüzde " + ctx.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
                 break;
             case SAYAC:
-                if (ac(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, k.saniye).putExtra(AlarmClock.EXTRA_SKIP_UI, true)))
-                    cevap(sure(k.saniye) + " için sayaç isteğini saat uygulamasına verdim.");
+                if (ac(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, k.saniye).putExtra(AlarmClock.EXTRA_MESSAGE, k.metin).putExtra(AlarmClock.EXTRA_SKIP_UI, true)))
+                    cevap(sure(k.saniye) + " için sayaç başlatıyorum.");
                 else cevap("Saat uygulamasını açamadım.");
                 break;
             case ALARM:
-                // Saat uygulaması açık kalsın: doğru saati duyduğumuzu gözüyle görsün.
-                if (ac(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, k.saat).putExtra(AlarmClock.EXTRA_MINUTES, k.dakika).putExtra(AlarmClock.EXTRA_SKIP_UI, false)))
-                    cevap(String.format(TR, "%02d:%02d alarmını açtım, doğru mu bir bak.", k.saat, k.dakika));
+                // Doğrudan kurulur. Gün söylendiyse saat uygulaması açılır, çünkü günü yalnızca kullanıcı seçebilir.
+                if (ac(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, k.saat).putExtra(AlarmClock.EXTRA_MINUTES, k.dakika).putExtra(AlarmClock.EXTRA_MESSAGE, k.metin).putExtra(AlarmClock.EXTRA_SKIP_UI, !k.gunVar)))
+                    cevap(String.format(TR, k.gunVar ? "%02d:%02d alarmını açtım. Günü ben seçemiyorum, sen seç." : "Alarmı %02d:%02d için kuruyorum.", k.saat, k.dakika));
                 else cevap("Saat uygulamasını açamadım.");
+                break;
+            case ALARM_EKSIK: cevap("Saat kaça kurayım? Çift dokunup \"yedi buçuğa alarm kur\" de."); break;
+            case SAYAC_EKSIK: cevap("Kaç dakika? Çift dokunup \"10 dakika sayaç kur\" de."); break;
+            case ALARMLAR:
+                cevap(ac(new Intent(AlarmClock.ACTION_SHOW_ALARMS)) ? "Saat uygulamasını açtım, oradan değiştirebilirsin." : "Saat uygulamasını açamadım.");
                 break;
             case FENER_AC: fener(true); break;
             case FENER_KAPAT: fener(false); break;
@@ -116,6 +124,26 @@ final class Asistan {
                 break;
             case ARA:
                 if (!ac(new Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", k.metin))) cevap("Arama yapacak uygulama bulamadım.");
+                break;
+            case HESAP: cevap(k.metin); break;
+            case SES:
+                AudioManager a = ctx.getSystemService(AudioManager.class);
+                int yon = k.metin.equals("+") ? AudioManager.ADJUST_RAISE : k.metin.equals("-") ? AudioManager.ADJUST_LOWER : AudioManager.ADJUST_MUTE;
+                for (int i = 0; i < (yon == AudioManager.ADJUST_MUTE ? 1 : 2); i++) a.adjustStreamVolume(AudioManager.STREAM_MUSIC, yon, AudioManager.FLAG_SHOW_UI);
+                agiz.soyle("Tamam!", false);
+                break;
+            case MUZIK:
+                int tus = k.metin.equals("dur") ? KeyEvent.KEYCODE_MEDIA_PAUSE : k.metin.equals("cal") ? KeyEvent.KEYCODE_MEDIA_PLAY
+                        : k.metin.equals("ileri") ? KeyEvent.KEYCODE_MEDIA_NEXT : KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+                AudioManager m = ctx.getSystemService(AudioManager.class);
+                m.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, tus));
+                m.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, tus));
+                agiz.soyle("Tamam!", false);
+                break;
+            case HAVA: hava(k.metin, k.gunVar); break;
+            case BILGI:
+                if (anahtar().isEmpty()) bilgi(k.metin, soru);
+                else claude(soru);
                 break;
             case UYGULAMA:
                 Intent u = uygulama(k.metin);
@@ -185,10 +213,104 @@ final class Asistan {
         return en == null ? null : pm.getLaunchIntentForPackage(en.activityInfo.packageName);
     }
 
+    // İNTERNETTEN ÜCRETSİZ BİLGİ
+
+    private interface Is { String yap() throws IOException, JSONException; }
+
+    /** İşi arka planda yapar. Sonuç null ise yedek çalışır. */
+    private void arkada(Is is, Runnable yedek) {
+        agiz.soyle("Bakıyorum…", true);
+        int benim = sira;
+        isci.execute(() -> {
+            String s;
+            try {
+                s = is.yap();
+            } catch (IOException e) {
+                s = "İnternete ulaşamadım.";
+            } catch (JSONException e) {
+                s = null;
+            }
+            String sonuc = s;
+            el.post(() -> {
+                if (kapandi || benim != sira) return;
+                if (sonuc == null) yedek.run();
+                else cevap(sonuc);
+            });
+        });
+    }
+
+    private static JSONObject getir(String adres) throws IOException, JSONException {
+        HttpURLConnection c = (HttpURLConnection) new URL(adres).openConnection();
+        try {
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "KurtAsistan/1.0 (https://github.com/dagbeyy/Ceviri)");
+            if (c.getResponseCode() != 200) throw new IOException("kod " + c.getResponseCode());
+            return new JSONObject(oku(c.getInputStream()));
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static String kodla(String s) throws IOException {
+        return URLEncoder.encode(s, "UTF-8");
+    }
+
+    private void hava(String soylenen, boolean yarin) {
+        String yer = soylenen.isEmpty() ? kayit.getString("sehir", "") : soylenen;
+        if (yer.isEmpty()) {
+            cevap("Hangi şehir? \"Ankara'da hava nasıl\" de, sonra aklımda tutarım.");
+            return;
+        }
+        arkada(() -> {
+            JSONObject sehir = sehirBul(yer);
+            String kisa = yer.replaceFirst("[dt][ae]$", "");   // "ankarada" -> "ankara"
+            if (sehir == null && !kisa.equals(yer)) sehir = sehirBul(kisa);
+            if (sehir == null) return yer + " diye bir yer bulamadım.";
+            String ad = sehir.getString("name");
+            kayit.edit().putString("sehir", ad).apply();
+            JSONObject v = getir("https://api.open-meteo.com/v1/forecast?latitude=" + sehir.getDouble("latitude") + "&longitude=" + sehir.getDouble("longitude")
+                    + "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2");
+            JSONObject g = v.getJSONObject("daily");
+            int n = yarin ? 1 : 0;
+            String aralik = "en düşük " + g.getJSONArray("temperature_2m_min").getLong(n) + ", en yüksek " + g.getJSONArray("temperature_2m_max").getLong(n) + " derece";
+            String yagis = ", yağış ihtimali yüzde " + g.getJSONArray("precipitation_probability_max").optInt(n) + ".";
+            if (yarin) return ad + " yarın " + gok(g.getJSONArray("weather_code").getInt(1)) + ", " + aralik + yagis;
+            JSONObject s = v.getJSONObject("current");
+            return ad + " şu an " + Math.round(s.getDouble("temperature_2m")) + " derece, " + gok(s.getInt("weather_code")) + ". Bugün " + aralik + yagis;
+        }, () -> cevap("Hava durumunu okuyamadım."));
+    }
+
+    private static JSONObject sehirBul(String ad) throws IOException, JSONException {
+        JSONArray l = getir("https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=" + kodla(ad)).optJSONArray("results");
+        return l == null || l.length() == 0 ? null : l.getJSONObject(0);
+    }
+
+    private static String gok(int k) {
+        return k == 0 ? "açık" : k <= 2 ? "az bulutlu" : k == 3 ? "kapalı" : k <= 48 ? "sisli" : k <= 57 ? "çiseli" : k <= 67 ? "yağmurlu"
+                : k <= 77 ? "karlı" : k <= 82 ? "sağanak yağışlı" : k <= 86 ? "kar sağanaklı" : "gök gürültülü";
+    }
+
+    private void bilgi(String konu, String soru) {
+        arkada(() -> {
+            JSONObject q = getir("https://tr.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=2&gsrsearch="
+                    + kodla(konu)).optJSONObject("query");
+            if (q == null) return null;
+            JSONObject sayfalar = q.getJSONObject("pages");
+            String m = sayfalar.getJSONObject(sayfalar.keys().next()).optString("extract").replaceAll("\\s+", " ").trim();
+            if (m.length() < 20) return null;
+            return "Vikipedi'ye göre: " + (m.length() > 420 ? m.substring(0, m.lastIndexOf(' ', 420)) + "…" : m);
+        }, () -> claude(soru));
+    }
+
     // CLAUDE
 
+    private String anahtar() {
+        return ctx.getSharedPreferences("gizli", Context.MODE_PRIVATE).getString("anahtar", "");
+    }
+
     private void claude(String soru) {
-        String anahtar = ctx.getSharedPreferences("gizli", Context.MODE_PRIVATE).getString("anahtar", "");
+        String anahtar = anahtar();
         if (anahtar.isEmpty()) uygulamayaGotur(soru);
         else dogrudanSor(soru, anahtar);
     }
