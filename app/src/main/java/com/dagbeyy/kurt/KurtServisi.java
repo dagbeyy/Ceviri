@@ -36,9 +36,9 @@ import android.widget.TextView;
 import java.util.Calendar;
 import java.util.Random;
 
-/** Kurdu diğer uygulamaların üstünde tutar. İnternete çıkmaz, ekranı okumaz. */
+/** Kurdu diğer uygulamaların üstünde tutar. Ekranı okumaz; internete yalnızca Asistan, API anahtarı girilmişse çıkar. */
 public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici {
-    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR";
+    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU";
     static final int EN_KUCUK = 48, EN_BUYUK = 128, NORMAL_BOY = 76;
     static volatile boolean calisiyor;
 
@@ -47,7 +47,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     private static final String[] SEVGI = {"Hihi!", "Bir daha!", "Tam orası…", "Seni seviyorum!", "Auuuu!"};
     private static final String[] SOHBET = {"Naber?", "Su içtin mi?", "Biraz esnesek mi?", "Bugün iyi gidiyorsun!",
             "Kar yağsa keşke.", "Ne yapıyoruz?", "Auuuu!", "Gözlerini biraz dinlendir."};
-    private static final String[] ACLIK = {"Karnım gurulduyor…", "Bir kemik olsa…", "Çift dokun, besle beni!"};
+    private static final String[] ACLIK = {"Karnım gurulduyor…", "Bir kemik olsa…", "Dokun da besle beni!"};
 
     private final Handler el = new Handler(Looper.getMainLooper());
     private final Random zar = new Random();
@@ -58,6 +58,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     private TextView balon;
     private WindowManager.LayoutParams balonYeri;
     private ValueAnimator kayma;
+    private Asistan asistan;
 
     private final Runnable balonuKapat = this::balonuKaldir;
     private final Runnable dakika = new Runnable() {
@@ -68,7 +69,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     };
     private final Runnable laf = new Runnable() {
         @Override public void run() {
-            if (kayit.getBoolean("konus", true) && !uykuda()) soyle(sec(acMi() ? ACLIK : SOHBET));
+            if (kayit.getBoolean("konus", true) && !uykuda() && balon == null) soyle(sec(acMi() ? ACLIK : SOHBET));
             el.postDelayed(this, (12 + zar.nextInt(14)) * 60_000L);
         }
     };
@@ -94,6 +95,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         }
         if (kurt == null) goster();
         else if (AYAR.equals(is)) boyutla();
+        else if (SORU.equals(is)) duyuldu(istek.getStringExtra("soru"), istek.getStringExtra("hata"));
         return START_STICKY;
     }
 
@@ -131,6 +133,10 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
             return;
         }
         calisiyor = true;
+        asistan = new Asistan(this, (soz, bekle) -> {
+            soyle(soz, bekle ? 60_000 : Math.max(3500, 1500 + soz.length() * 75L));
+            if (kurt != null && !bekle) kurt.sevin();
+        });
         kayit.edit().putBoolean("acik", true).apply();
         if (!kayit.contains("yemek")) kayit.edit().putLong("yemek", System.currentTimeMillis()).apply();
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
@@ -200,27 +206,36 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     // DOKUNUŞLAR
 
     @Override public void dokunuldu() {
+        if (acMi()) {
+            besle();
+            return;
+        }
         boolean uyuyordu = uykuda();
         if (uyuyordu) kayit.edit().putLong("uyandi", System.currentTimeMillis()).apply();
         durumuYenile();
         kurt.sevin();
-        soyle(uyuyordu ? "Hı? Uyandım…" : acMi() ? sec(ACLIK) : sec(SEVGI));
+        soyle(uyuyordu ? "Hı? Uyandım…" : sec(SEVGI));
+    }
+
+    private void besle() {
+        long simdi = System.currentTimeMillis();
+        kayit.edit().putLong("uyandi", simdi).putLong("yemek", simdi).apply();
+        durumuYenile();
+        kurt.ye();
+        soyle("Ham ham! Kemik!");
     }
 
     @Override public void ciftDokunuldu() {
-        long simdi = System.currentTimeMillis();
-        boolean tok = simdi - kayit.getLong("yemek", 0) < 20 * 60_000L && kayit.getInt("ogun", 0) > 0;
-        SharedPreferences.Editor d = kayit.edit().putLong("uyandi", simdi);
-        if (!tok) d.putLong("yemek", simdi).putInt("ogun", kayit.getInt("ogun", 0) + 1);
-        d.apply();
+        kayit.edit().putLong("uyandi", System.currentTimeMillis()).apply();
         durumuYenile();
-        if (tok) {
-            kurt.sevin();
-            soyle("Tokum, sağ ol!");
-        } else {
-            kurt.ye();
-            soyle("Ham ham! Kemik!");
-        }
+        asistan.sus();
+        balonuKaldir();
+        startActivity(new Intent(this, SesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+    }
+
+    private void duyuldu(String soru, String hata) {
+        if (soru != null && !soru.trim().isEmpty()) asistan.sor(soru);
+        else if (hata != null) soyle(hata);
     }
 
     @Override public void basiliTutuldu() {
@@ -300,6 +315,10 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     }
 
     private void soyle(String soz) {
+        soyle(soz, 3200);
+    }
+
+    private void soyle(String soz, long ms) {
         if (kurt == null) return;
         balonuKaldir();
         TextView t = new TextView(this);
@@ -307,14 +326,19 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         t.setTextColor(0xFF141C29);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         t.setPadding(dp(12), dp(7), dp(12), dp(7));
-        t.setMaxWidth(dp(200));
+        t.setMaxWidth(dp(250));
+        t.setMaxLines(16);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         GradientDrawable zemin = new GradientDrawable();
         zemin.setColor(0xFFFFFFFF);
         zemin.setCornerRadius(dp(16));
         zemin.setStroke(dp(1), 0x335F748C);
         t.setBackground(zemin);
-        t.setOnClickListener(v -> balonuKaldir());   // altındaki uygulamayı uzun süre kapatmasın
-        t.measure(View.MeasureSpec.makeMeasureSpec(dp(200), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+        t.setOnClickListener(v -> {
+            asistan.sus();
+            balonuKaldir();
+        });   // altındaki uygulamayı uzun süre kapatmasın
+        t.measure(View.MeasureSpec.makeMeasureSpec(dp(250), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
         int en = t.getMeasuredWidth(), yuk = t.getMeasuredHeight();
         Point e = ekranBoyu();
         balonYeri = param(en, yuk);
@@ -326,7 +350,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
             balon = t;
             t.setAlpha(0f);
             t.animate().alpha(1f).setDuration(150);
-            el.postDelayed(balonuKapat, 3200);
+            el.postDelayed(balonuKapat, ms);
         } catch (RuntimeException hata) {
             balon = null;
         }
@@ -349,6 +373,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
             pencere.removeView(kurt);
             kurt = null;
         }
+        if (asistan != null) asistan.kapat();
         calisiyor = false;
         super.onDestroy();
     }

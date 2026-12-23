@@ -6,5 +6,8 @@
         <item name="android:statusBarColor">#FFC94D</item>
         <item name="android:windowBackground">@color/zemin</item>
     </style>
+    <style name="Seffaf" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
     <color name="zemin">#FFC94D</color>
 </resources>

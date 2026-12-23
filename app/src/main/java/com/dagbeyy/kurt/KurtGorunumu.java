@@ -50,7 +50,7 @@ final class KurtGorunumu extends View {
                 if (!tutuluyor) KurtGorunumu.this.dinleyici.basiliTutuldu();
             }
         });
-        setContentDescription("Kurt. Sevmek için dokun, beslemek için çift dokun, Claude'u açmak için basılı tut.");
+        setContentDescription("Kurt. Sevmek için dokun, sesle sormak için çift dokun, Claude'u açmak için basılı tut.");
     }
 
     @Override public boolean performClick() {

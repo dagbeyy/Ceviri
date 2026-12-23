@@ -12,9 +12,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -90,8 +92,20 @@ public final class MainActivity extends Activity {
         konus.setOnCheckedChangeListener((d, acik) -> kayit.edit().putBoolean("konus", acik).apply());
         sutun.addView(konus, genis(12));
 
-        sutun.addView(yazi("Dokun: sev\nÇift dokun: kemik ver\nBasılı tut: Claude'u aç\nSürükle: yerini değiştir", 16), genis(20));
-        sutun.addView(yazi("Kurt internete bağlanmaz ve ekranını okuyamaz.", 14), genis(16));
+        Switch sesli = new Switch(this);
+        sesli.setText("Cevapları sesli okusun");
+        sesli.setTextColor(YAZI);
+        sesli.setTextSize(16);
+        sesli.setMinHeight(dp(48));
+        sesli.setChecked(kayit.getBoolean("sesli", true));
+        sesli.setOnCheckedChangeListener((d, acik) -> kayit.edit().putBoolean("sesli", acik).apply());
+        sutun.addView(sesli, genis(4));
+
+        sutun.addView(yazi("Dokun: sev, acıktıysa besle\nÇift dokun: sesle sor\nBasılı tut: Claude'u aç\nSürükle: yerini değiştir", 16), genis(20));
+        sutun.addView(yazi("Şunları kendi yapar: \"saat kaç\", \"10 dakika sayaç kur\", \"7 buçuğa alarm kur\", \"feneri aç\", "
+                + "\"YouTube'u aç\", \"pil kaç\", \"not al süt alınacak\", \"notlarımı oku\", \"Google'da kurt resmi ara\". Gerisini Claude'a götürür.", 16), genis(16));
+        anahtarAlani(sutun);
+        sutun.addView(yazi("Kurt ekranını okuyamaz. Mikrofonu yalnızca çift dokununca, telefonun kendi ses tanıma penceresi açar.", 14), genis(16));
 
         ScrollView kaydir = new ScrollView(this);
         kaydir.setFillViewport(true);
@@ -99,6 +113,42 @@ public final class MainActivity extends Activity {
         kaydir.setFitsSystemWindows(true);
         kaydir.addView(sutun);
         setContentView(kaydir);
+    }
+
+    /** İsteğe bağlı: anahtar varsa cevap kurdun balonunda çıkar. Yalnızca bu telefonda durur. */
+    private void anahtarAlani(LinearLayout sutun) {
+        SharedPreferences gizli = getSharedPreferences("gizli", MODE_PRIVATE);
+        TextView bilgi = yazi("", 14);
+        EditText alan = new EditText(this);
+        alan.setHint("API anahtarı (isteğe bağlı)");
+        alan.setTextColor(YAZI);
+        alan.setSingleLine(true);
+        alan.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        alan.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        Button kaydet = new Button(this);
+        kaydet.setAllCaps(false);
+        Runnable goster = () -> {
+            boolean var = !gizli.getString("anahtar", "").isEmpty();
+            bilgi.setText(var ? "Anahtar kayıtlı: sorular Anthropic'e gider, cevap balonda çıkar. Kullanım API bakiyenden düşer."
+                    : "Anahtar yoksa sorun Claude uygulamasına taşınır ve planınla çalışır. Kendi Claude API anahtarını girersen cevap balonda çıkar; bu ayrıca ücretlidir.");
+            kaydet.setText(var ? "Anahtarı sil" : "Anahtarı kaydet");
+            alan.setVisibility(var ? View.GONE : View.VISIBLE);
+        };
+        kaydet.setOnClickListener(v -> {
+            boolean var = !gizli.getString("anahtar", "").isEmpty();
+            String yeni = alan.getText().toString().replaceAll("\\s", "");
+            if (!var && !yeni.matches("[\\x21-\\x7E]{20,300}")) {
+                alan.setError("Bu bir API anahtarına benzemiyor");
+                return;
+            }
+            gizli.edit().putString("anahtar", var ? "" : yeni).apply();
+            alan.setText("");
+            goster.run();
+        });
+        goster.run();
+        sutun.addView(bilgi, genis(20));
+        sutun.addView(alan, genis(4));
+        sutun.addView(kaydet, genis(4));
     }
 
     @Override protected void onResume() {
