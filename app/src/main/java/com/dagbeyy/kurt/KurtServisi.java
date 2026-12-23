@@ -38,7 +38,7 @@ import java.util.Random;
 
 /** Kurdu diğer uygulamaların üstünde tutar. Ekranı okumaz; internete yalnızca Asistan bir soru için çıkar. */
 public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici {
-    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU", HATIRLAT = "com.dagbeyy.kurt.HATIRLAT";
+    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU", HATIRLAT = "com.dagbeyy.kurt.HATIRLAT", YAPTIM = "com.dagbeyy.kurt.YAPTIM";
     static final int EN_KUCUK = 48, EN_BUYUK = 128, NORMAL_BOY = 76;
     static volatile boolean calisiyor;
 
@@ -96,7 +96,12 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         if (kurt == null) goster();
         else if (AYAR.equals(is)) boyutla();
         else if (SORU.equals(is)) duyuldu(istek.getStringExtra("soru"), istek.getStringExtra("hata"));
-        else if (HATIRLAT.equals(is)) {
+        else if (YAPTIM.equals(is)) {
+            String soz = istek.getStringExtra("soz");
+            kurt.giydir();
+            kurt.sevin();
+            soyle(soz == null ? "Aferin sana!" : soz, 4500);
+        } else if (HATIRLAT.equals(is)) {
             kayit.edit().putLong("uyandi", System.currentTimeMillis()).apply();
             durumuYenile();
             asistan.cevap(istek.getStringExtra("metin"));
@@ -130,6 +135,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         yer.x = kayit.getBoolean("sagda", true) ? e.x - b : 0;
         yer.y = Math.round(kayit.getFloat("yukseklik", 0.55f) * Math.max(1, e.y - b));
         kurt = new KurtGorunumu(this, this);
+        kurt.giydir();
         try {
             pencere.addView(kurt, yer);
         } catch (RuntimeException hata) {   // izin tam o anda geri alınmış olabilir
@@ -220,6 +226,19 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         durumuYenile();
         kurt.sevin();
         soyle(uyuyordu ? "Hı? Uyandım…" : sec(SEVGI));
+        kazan(Seviye.SEV, 1800);
+    }
+
+    /** Deneyim ekler; seviye atlandıysa öbür söz bittikten sonra kutlar. */
+    private void kazan(int tur, long bekle) {
+        String soz = Seviye.ekle(this, tur);
+        if (soz == null) return;
+        el.postDelayed(() -> {
+            if (kurt == null) return;
+            kurt.giydir();
+            kurt.sevin();
+            soyle(soz, 5000);
+        }, bekle);
     }
 
     private void besle() {
@@ -228,6 +247,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         durumuYenile();
         kurt.ye();
         soyle("Ham ham! Kemik!");
+        kazan(Seviye.BESLE, 2600);
     }
 
     @Override public void ciftDokunuldu() {
@@ -239,8 +259,10 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     }
 
     private void duyuldu(String soru, String hata) {
-        if (soru != null && !soru.trim().isEmpty()) asistan.sor(soru);
-        else if (hata != null) soyle(hata);
+        if (soru != null && !soru.trim().isEmpty()) {
+            asistan.sor(soru);
+            kazan(Seviye.KOMUT, 6000);
+        } else if (hata != null) soyle(hata);
     }
 
     @Override public void basiliTutuldu() {
@@ -294,6 +316,7 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         yer.width = yer.height = boy();
         balonuKaldir();
         yerlestir();
+        kurt.giydir();
         durumuYenile();
     }
 

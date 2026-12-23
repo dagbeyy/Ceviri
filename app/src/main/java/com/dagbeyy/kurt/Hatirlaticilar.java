@@ -31,7 +31,7 @@ public final class Hatirlaticilar extends BroadcastReceiver {
         boolean herGun;
     }
 
-    private static final String CAL = "com.dagbeyy.kurt.CAL", ERTELE = "com.dagbeyy.kurt.ERTELE", KANAL = "hatirlatma";
+    private static final String CAL = "com.dagbeyy.kurt.CAL", ERTELE = "com.dagbeyy.kurt.ERTELE", YAPTIM = "com.dagbeyy.kurt.HATIRLATMA_YAPILDI", KANAL = "hatirlatma";
 
     static List<Oge> liste(Context c) {
         List<Oge> l = new ArrayList<>();
@@ -126,6 +126,9 @@ public final class Hatirlaticilar extends BroadcastReceiver {
         } else if (ERTELE.equals(is)) {
             c.getSystemService(NotificationManager.class).cancel(i.getIntExtra("no", 0));
             ekle(c, System.currentTimeMillis() + 10 * 60_000L, i.getStringExtra("metin"), false);
+        } else if (YAPTIM.equals(is)) {
+            c.getSystemService(NotificationManager.class).cancel(i.getIntExtra("no", 0));
+            kurdaSoyle(c, KurtServisi.YAPTIM, "soz", Seviye.ekle(c, Seviye.HATIRLATMA));
         } else {   // telefon yeniden açıldı, saat değişti ya da uygulama güncellendi
             for (Oge o : liste(c)) kur(c, o);
         }
@@ -161,6 +164,8 @@ public final class Hatirlaticilar extends BroadcastReceiver {
         m.createNotificationChannel(k);
         PendingIntent ertele = PendingIntent.getBroadcast(c, no, new Intent(c, Hatirlaticilar.class).setAction(ERTELE).putExtra("no", no).putExtra("metin", o.metin),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent yaptim = PendingIntent.getBroadcast(c, no, new Intent(c, Hatirlaticilar.class).setAction(YAPTIM).putExtra("no", no),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         m.notify(no, new Notification.Builder(c, KANAL)
                 .setSmallIcon(R.drawable.ic_bildirim)
                 .setContentTitle(o.metin)
@@ -168,14 +173,18 @@ public final class Hatirlaticilar extends BroadcastReceiver {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                .addAction(new Notification.Action.Builder(null, "Yaptım", yaptim).build())
                 .addAction(new Notification.Action.Builder(null, "10 dakika ertele", ertele).build())
                 .build());
-        if (KurtServisi.calisiyor) {
-            try {
-                c.startService(new Intent(c, KurtServisi.class).setAction(KurtServisi.HATIRLAT).putExtra("metin", o.metin));
-            } catch (IllegalStateException arkaplanda) {
-                // Bildirim yine de gösterildi.
-            }
+        kurdaSoyle(c, KurtServisi.HATIRLAT, "metin", o.metin);
+    }
+
+    private static void kurdaSoyle(Context c, String is, String ad, String deger) {
+        if (!KurtServisi.calisiyor) return;
+        try {
+            c.startService(new Intent(c, KurtServisi.class).setAction(is).putExtra(ad, deger));
+        } catch (IllegalStateException arkaplanda) {
+            // Kurt konuşamadı, bildirim yine de yerinde.
         }
     }
 }

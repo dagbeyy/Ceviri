@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /** Söylenen cümleyi telefonda yapılacak bir işe çevirir. Hiçbirine uymazsa SORU olur. */
 final class Komut {
-    enum Tur { SAAT, TARIH, PIL, SAYAC, SAYAC_EKSIK, ALARM, ALARM_EKSIK, ALARMLAR, FENER_AC, FENER_KAPAT, NOT_AL, NOT_OKU, NOT_SIL, HATIRLAT, HATIRLATMALAR, HATIRLATMA_SIL, UYGULAMA, ARA, KISI, HESAP, HAVA, BILGI, SES, MUZIK, SORU }
+    enum Tur { SAAT, TARIH, PIL, SAYAC, SAYAC_EKSIK, ALARM, ALARM_EKSIK, ALARMLAR, FENER_AC, FENER_KAPAT, NOT_AL, NOT_OKU, NOT_SIL, HATIRLAT, HATIRLATMALAR, HATIRLATMA_SIL, UYGULAMA, ARA, KISI, SEVIYE, HESAP, HAVA, BILGI, SES, MUZIK, SORU }
 
     private static final Locale TR = new Locale("tr", "TR");
     private static final String[] BIRLER = {"sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"};
@@ -87,6 +87,7 @@ final class Komut {
             return yap(Tur.ALARM_EKSIK, "");
         }
 
+        if (s.matches("(seviyen|seviyem|kurdun seviyesi) (kaç|ne)( oldu)?|kaçıncı seviye(sin|desin|deyim|yim)?")) return yap(Tur.SEVIYE, "");
         if (s.matches("sesi (aç|yükselt|arttır|artır)|ses(i)? biraz (aç|yükselt)")) return yap(Tur.SES, "+");
         if (s.matches("sesi (biraz )?(kıs|azalt|düşür)")) return yap(Tur.SES, "-");
         if (s.matches("sesi kapat")) return yap(Tur.SES, "0");

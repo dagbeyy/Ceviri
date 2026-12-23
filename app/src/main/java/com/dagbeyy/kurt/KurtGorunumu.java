@@ -73,6 +73,11 @@ final class KurtGorunumu extends View {
         canlandir(canli);
     }
 
+    void giydir() {
+        Seviye.giydir(getContext(), cizer);
+        invalidate();
+    }
+
     void sevin() { basla(SEVIN, 1500); }
 
     void ye() { basla(YE, 1700); }

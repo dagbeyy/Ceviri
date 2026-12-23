@@ -162,6 +162,10 @@ final class Asistan {
                 }
                 break;
             case KISI: kisiAra(k.metin); break;
+            case SEVIYE:
+                int[] sv = Seviye.durum(ctx);
+                cevap("Seviye " + sv[0] + ". Sonrakine " + (sv[2] - sv[1]) + " deneyim kaldı.");
+                break;
             case HESAP: cevap(k.metin); break;
             case SES:
                 AudioManager a = ctx.getSystemService(AudioManager.class);

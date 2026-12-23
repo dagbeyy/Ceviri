@@ -20,6 +20,9 @@ final class KurtCizer {
     float nefes = 0f;      // 0..1
     float zipla = 0f;      // birim olarak yukarı
     float efekt = -1f;     // 0..1 arası kalp, kemik ya da z akar; -1 yok
+    int bas = 0;           // 1 çiçek, 2 bere, 3 taç
+    int gozluk = 0;        // 1 gözlük, 2 güneş gözlüğü
+    int atkiNo = 0;        // 1 mavi
     int efektTuru = 0;     // 0 kalp, 1 kemik, 2 z
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -43,6 +46,8 @@ final class KurtCizer {
         kulakCiz(c, 1);
         kafa(c);
         yuzCiz(c);
+        gozlukCiz(c);
+        basCiz(c);
         c.restore();
         atki(c);
         if (efekt >= 0) efektCiz(c);
@@ -170,6 +175,72 @@ final class KurtCizer {
         }
     }
 
+    private void gozlukCiz(Canvas c) {
+        if (gozluk == 0) return;
+        boolean gunes = gozluk == 2;
+        for (int k = -1; k <= 1; k += 2) {
+            float x = 60 + k * 14.5f;
+            if (gunes) {
+                yuvarlak(c, x - 10.5f, 48, 21, 15, 6, 0xFF141C29);
+                yuvarlak(c, x - 7, 50.5f, 6, 3, 1.5f, 0x66FFFFFF);
+            } else {
+                yol.reset();
+                yol.moveTo(x - 10, 56);
+                yol.cubicTo(x - 10, 43, x + 10, 43, x + 10, 56);
+                yol.cubicTo(x + 10, 69, x - 10, 69, x - 10, 56);
+                yol.close();
+                cizgi(c, 0xFF8A4B2A, 2.4f);
+            }
+            yol.reset();
+            yol.moveTo(60 + k * 24.5f, 54);
+            yol.lineTo(60 + k * 34, 51);
+            cizgi(c, gunes ? 0xFF141C29 : 0xFF8A4B2A, 2.4f);
+        }
+        yol.reset();
+        yol.moveTo(55.5f, 54);
+        yol.quadTo(60, 51, 64.5f, 54);
+        cizgi(c, gunes ? 0xFF141C29 : 0xFF8A4B2A, 2.4f);
+    }
+
+    private void basCiz(Canvas c) {
+        if (bas == 1) {
+            for (int i = 0; i < 5; i++) {
+                double a = Math.PI * 2 * i / 5 - Math.PI / 2;
+                oval(c, 80 + 6.2f * (float) Math.cos(a) - 4.6f, 32 + 6.2f * (float) Math.sin(a) - 4.6f, 9.2f, 9.2f, 0xFFFF8FB3);
+            }
+            oval(c, 76.2f, 28.2f, 7.6f, 7.6f, 0xFFFFD23F);
+        } else if (bas == 2) {
+            yol.reset();
+            yol.moveTo(33, 40);
+            yol.cubicTo(34, 20, 46, 12, 60, 12);
+            yol.cubicTo(74, 12, 86, 20, 87, 40);
+            yol.close();
+            dolu(c, 0xFF17607A);
+            yol.reset();
+            yol.moveTo(30, 37);
+            yol.quadTo(60, 25, 90, 37);
+            yol.lineTo(91, 46);
+            yol.quadTo(60, 33, 29, 46);
+            yol.close();
+            dolu(c, 0xFFF6F9FC);
+            oval(c, 54, 5.5f, 12, 12, 0xFFF6F9FC);
+        } else if (bas == 3) {
+            yol.reset();
+            yol.moveTo(42, 31);
+            yol.lineTo(38, 9);
+            yol.lineTo(50, 18);
+            yol.lineTo(60, 5);
+            yol.lineTo(70, 18);
+            yol.lineTo(82, 9);
+            yol.lineTo(78, 31);
+            yol.quadTo(60, 24, 42, 31);
+            yol.close();
+            dolu(c, 0xFFFFD23F);
+            cizgi(c, 0xFFC98309, 1.8f);
+            oval(c, 57, 17, 6, 6, 0xFFE8483F);
+        }
+    }
+
     private void atki(Canvas c) {
         yol.reset();
         yol.moveTo(64, 91);
@@ -177,14 +248,14 @@ final class KurtCizer {
         yol.lineTo(79, 106);
         yol.lineTo(68, 108);
         yol.close();
-        dolu(c, ATKI_KOYU);
+        dolu(c, atkiNo == 1 ? 0xFF1F5FA8 : ATKI_KOYU);
         yol.reset();
         yol.moveTo(37, 84);
         yol.quadTo(60, 97, 83, 84);
         yol.lineTo(85, 91);
         yol.quadTo(60, 105, 35, 91);
         yol.close();
-        dolu(c, ATKI);
+        dolu(c, atkiNo == 1 ? 0xFF3B8DE0 : ATKI);
     }
 
     private void efektCiz(Canvas c) {

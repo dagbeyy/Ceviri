@@ -2,12 +2,15 @@ package com.dagbeyy.kurt;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.StatusBarManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,6 +21,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -33,6 +37,8 @@ public final class MainActivity extends Activity {
     private Button dugme;
     private TextView durum;
     private Button izinDugmesi;
+    private View resim;
+    private LinearLayout dolap;
     private LinearLayout hatirlatmalar;
 
     @Override protected void onCreate(Bundle b) {
@@ -46,8 +52,13 @@ public final class MainActivity extends Activity {
 
         View resim = new View(this) {
             private final KurtCizer cizer = new KurtCizer();
-            @Override protected void onDraw(Canvas c) { cizer.ciz(c, getWidth()); }
+            @Override protected void onDraw(Canvas c) {
+                Seviye.giydir(getContext(), cizer);
+                cizer.ciz(c, getWidth());
+            }
         };
+        resim.setContentDescription("Kurdun şu anki hali");
+        this.resim = resim;
         sutun.addView(resim, new LinearLayout.LayoutParams(dp(180), dp(180)));
 
         TextView baslik = yazi("Kurt", 34);
@@ -70,6 +81,24 @@ public final class MainActivity extends Activity {
         dugme.setBackground(z);
         dugme.setOnClickListener(v -> bas());
         sutun.addView(dugme, genis(16));
+
+        dolap = new LinearLayout(this);
+        dolap.setOrientation(LinearLayout.VERTICAL);
+        sutun.addView(dolap, genis(24));
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            Button panel = new Button(this);
+            panel.setAllCaps(false);
+            panel.setText("Bildirim paneline düğme ekle");
+            panel.setOnClickListener(v -> getSystemService(StatusBarManager.class).requestAddTileService(
+                    new ComponentName(this, KurtKaresi.class), "Kurt", Icon.createWithResource(this, R.drawable.ic_bildirim), getMainExecutor(), sonuc -> {
+                        if (sonuc == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) panel.setText("Düğme panelde zaten var");
+                        else if (sonuc == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) panel.setText("Düğme eklendi");
+                    }));
+            sutun.addView(panel, genis(20));
+        } else {
+            sutun.addView(yazi("Bildirim panelini düzenleyip \"Kurt\" düğmesini eklersen kurdu oradan çağırabilirsin.", 14), genis(20));
+        }
 
         sutun.addView(yazi("Boyu", 16), genis(28));
         SeekBar cubuk = new SeekBar(this);
@@ -126,11 +155,50 @@ public final class MainActivity extends Activity {
         kaydir.addView(sutun);
         setContentView(kaydir);
         if (b == null && getIntent().getBooleanExtra("izin", false)) aramaIzni();
+        if (b == null) paneldenCagir(getIntent());
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i.getBooleanExtra("izin", false)) aramaIzni();
+        paneldenCagir(i);
+    }
+
+    private void paneldenCagir(Intent i) {
+        if (i.getBooleanExtra("cagir", false) && Settings.canDrawOverlays(this) && !KurtServisi.calisiyor) cagir();
+    }
+
+    private void dolabiYaz() {
+        int[] s = Seviye.durum(this);
+        dolap.removeAllViews();
+        TextView b = yazi("Seviye " + s[0] + "  (" + s[1] + "/" + s[2] + " deneyim)", 18);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        dolap.addView(b);
+        ProgressBar cubuk = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        cubuk.setMax(s[2]);
+        cubuk.setProgress(s[1]);
+        dolap.addView(cubuk, genis(4));
+        dolap.addView(yazi("Besle +10, hatırlatmada Yaptım'a bas +15, sesli komut +2, sev +1", 14), genis(4));
+        LinearLayout satir = null;
+        for (int i = 0; i < Seviye.ESYALAR.length; i++) {
+            Seviye.Esya e = Seviye.ESYALAR[i];
+            if (i % 2 == 0) {
+                satir = new LinearLayout(this);
+                dolap.addView(satir, genis(4));
+            }
+            boolean acik = s[0] >= e.seviye, takili = acik && Seviye.giyili(this, e.yer) == e.no;
+            Button d = new Button(this);
+            d.setAllCaps(false);
+            d.setText(e.ad + "\n" + (takili ? "Takılı" : acik ? "Tak" : "Seviye " + e.seviye + " gerekli"));
+            d.setEnabled(acik);
+            d.setOnClickListener(v -> {
+                Seviye.degistir(this, e);
+                resim.invalidate();
+                dolabiYaz();
+                if (KurtServisi.calisiyor) startService(istek(KurtServisi.AYAR));
+            });
+            satir.addView(d, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
+        }
     }
 
     private boolean izinli(String izin) {
@@ -152,6 +220,8 @@ public final class MainActivity extends Activity {
     }
 
     private void listele() {
+        dolabiYaz();
+        resim.invalidate();
         izinDugmesi.setVisibility(izinli(Manifest.permission.READ_CONTACTS) && izinli(Manifest.permission.CALL_PHONE) ? View.GONE : View.VISIBLE);
         hatirlatmalar.removeAllViews();
         List<Hatirlaticilar.Oge> l = Hatirlaticilar.liste(this);
