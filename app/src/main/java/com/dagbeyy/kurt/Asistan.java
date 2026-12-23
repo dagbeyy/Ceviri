@@ -1,5 +1,7 @@
 package com.dagbeyy.kurt;
 
+import android.Manifest;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -8,14 +10,17 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.database.Cursor;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.AlarmClock;
+import android.provider.ContactsContract;
 import android.speech.tts.TextToSpeech;
 import android.view.KeyEvent;
 
@@ -34,8 +39,11 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -56,6 +64,10 @@ final class Asistan {
     private TextToSpeech ses;
     private boolean sesHazir, kapandi;
     private int sira;
+    private Intent aranacak;
+    private final Runnable arama = () -> {
+        if (!ac(aranacak)) cevap("Aramayı başlatamadım.");
+    };
 
     Asistan(Context ctx, Agiz agiz) {
         this.ctx = ctx;
@@ -69,6 +81,7 @@ final class Asistan {
     }
 
     void sus() {
+        el.removeCallbacks(arama);
         if (sesHazir) ses.stop();
     }
 
@@ -80,7 +93,7 @@ final class Asistan {
         sesHazir = false;
     }
 
-    private void cevap(String soz) {
+    void cevap(String soz) {
         agiz.soyle(soz, false);
         if (sesHazir && kayit.getBoolean("sesli", true)) ses.speak(soz, TextToSpeech.QUEUE_FLUSH, null, "kurt");
     }
@@ -96,13 +109,13 @@ final class Asistan {
                 cevap("Pil yüzde " + ctx.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
                 break;
             case SAYAC:
-                if (ac(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, k.saniye).putExtra(AlarmClock.EXTRA_MESSAGE, k.metin).putExtra(AlarmClock.EXTRA_SKIP_UI, true)))
+                if (ac(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, k.saniye).putExtra(AlarmClock.EXTRA_SKIP_UI, true)))
                     cevap(sure(k.saniye) + " için sayaç başlatıyorum.");
                 else cevap("Saat uygulamasını açamadım.");
                 break;
             case ALARM:
                 // Doğrudan kurulur. Gün söylendiyse saat uygulaması açılır, çünkü günü yalnızca kullanıcı seçebilir.
-                if (ac(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, k.saat).putExtra(AlarmClock.EXTRA_MINUTES, k.dakika).putExtra(AlarmClock.EXTRA_MESSAGE, k.metin).putExtra(AlarmClock.EXTRA_SKIP_UI, !k.gunVar)))
+                if (ac(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, k.saat).putExtra(AlarmClock.EXTRA_MINUTES, k.dakika).putExtra(AlarmClock.EXTRA_SKIP_UI, !k.gunVar)))
                     cevap(String.format(TR, k.gunVar ? "%02d:%02d alarmını açtım. Günü ben seçemiyorum, sen seç." : "Alarmı %02d:%02d için kuruyorum.", k.saat, k.dakika));
                 else cevap("Saat uygulamasını açamadım.");
                 break;
@@ -123,8 +136,32 @@ final class Asistan {
                 cevap("Notları sildim.");
                 break;
             case ARA:
-                if (!ac(new Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", k.metin))) cevap("Arama yapacak uygulama bulamadım.");
+                webAra(k.metin);
                 break;
+            case HATIRLAT: hatirlat(k.metin); break;
+            case HATIRLATMALAR:
+                List<Hatirlaticilar.Oge> l = Hatirlaticilar.liste(ctx);
+                StringBuilder b = new StringBuilder(l.isEmpty() ? "Hiç hatırlatman yok." : "");
+                for (int i = 0; i < Math.min(5, l.size()); i++)
+                    b.append(i > 0 ? "\n" : "").append(Hatirlaticilar.ne(l.get(i).zaman, l.get(i).herGun)).append(": ").append(l.get(i).metin);
+                if (l.size() > 5) b.append("\nve ").append(l.size() - 5).append(" tane daha");
+                cevap(b.toString());
+                break;
+            case HATIRLATMA_SIL:
+                List<Hatirlaticilar.Oge> h = Hatirlaticilar.liste(ctx);
+                if (h.isEmpty()) {
+                    cevap("Silecek hatırlatma yok.");
+                } else if (k.metin.equals("hepsi")) {
+                    for (Hatirlaticilar.Oge o : h) Hatirlaticilar.sil(ctx, o.no);
+                    cevap(h.size() + " hatırlatmayı sildim.");
+                } else {
+                    Hatirlaticilar.Oge son = h.get(0);
+                    for (Hatirlaticilar.Oge o : h) if (o.no > son.no) son = o;
+                    Hatirlaticilar.sil(ctx, son.no);
+                    cevap("Sildim: " + son.metin);
+                }
+                break;
+            case KISI: kisiAra(k.metin); break;
             case HESAP: cevap(k.metin); break;
             case SES:
                 AudioManager a = ctx.getSystemService(AudioManager.class);
@@ -211,6 +248,111 @@ final class Asistan {
             if (p > puan) { puan = p; en = r; }
         }
         return en == null ? null : pm.getLaunchIntentForPackage(en.activityInfo.packageName);
+    }
+
+    private void hatirlat(String s) {
+        Hatirlatma h = Hatirlatma.coz(s, System.currentTimeMillis());
+        if (h.zaman == 0) {
+            cevap("Ne zaman hatırlatayım? \"Yarın 9'da faturayı hatırlat\" gibi söyle.");
+            return;
+        }
+        String metin = h.metin.isEmpty() ? "Vakit geldi!" : h.metin;
+        Hatirlaticilar.ekle(ctx, h.zaman, metin, h.herGun);
+        String soz = "Tamam, " + Hatirlaticilar.ne(h.zaman, h.herGun) + ": " + metin;
+        if (!ctx.getSystemService(NotificationManager.class).areNotificationsEnabled()) soz += ". Bildirim iznim kapalı, açmazsan kaçırabilirsin.";
+        cevap(soz);
+    }
+
+    // ARAMA
+
+    private void kisiAra(String soylenen) {
+        String rakam = soylenen.replaceFirst("['’]\\p{L}+$", "").replaceAll("[\\s()-]", "");
+        if (rakam.matches("\\+?\\d{3,15}")) {
+            // Söylenen numara yanlış duyulmuş olabilir: arama tuşuna kullanıcı basar.
+            if (ac(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", rakam, null)))) agiz.soyle("Numara doğruysa ara tuşuna bas.", false);
+            else cevap("Telefon uygulamasını açamadım.");
+            return;
+        }
+        String sade = soylenen.replaceFirst("['’]\\p{L}+$", "");
+        List<String> adlar = new ArrayList<>();
+        adlar.add(Komut.sade(sade));
+        boolean ekli = !sade.equals(soylenen);
+        if (!ekli && sade.matches("(?iu).*[ıiuü]$")) {
+            ekli = true;
+            if (sade.matches("(?iu).*[aeıioöuü]y[ıiuü]$")) adlar.add(Komut.sade(sade.substring(0, sade.length() - 2)));
+            adlar.add(Komut.sade(sade.substring(0, sade.length() - 1)));
+        }
+        String sonAd = adlar.get(adlar.size() - 1);
+        if (sonAd.endsWith("m") && sonAd.length() > 3) adlar.add(sonAd.substring(0, sonAd.length() - 1));   // "annem" -> "anne"
+
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            if (!ekli || sade.split(" ").length > 3) {
+                webAra(soylenen);
+                return;
+            }
+            ac(new Intent(ctx, MainActivity.class).putExtra("izin", true));
+            cevap("Önce rehber iznini ver, sonra tekrar söyle.");
+            return;
+        }
+        for (String ad : adlar) {
+            Map<String, String[]> bulunan = rehber(ad);   // kişi no -> {ad, numara}
+            if (bulunan.isEmpty()) continue;
+            if (bulunan.size() > 1) {
+                StringBuilder b = new StringBuilder("Hangisi? ");
+                int n = 0;
+                for (String[] k : bulunan.values()) if (n++ < 4) b.append(n > 1 ? ", " : "").append(k[0]);
+                cevap(b + ". Tam adıyla söyle.");
+                return;
+            }
+            String[] k = bulunan.values().iterator().next();
+            Uri u = Uri.fromParts("tel", k[1], null);
+            if (ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                if (ac(new Intent(Intent.ACTION_DIAL, u))) agiz.soyle(k[0] + " hazır, ara tuşuna bas.", false);
+                return;
+            }
+            aranacak = new Intent(Intent.ACTION_CALL, u);
+            cevap(k[0] + " aranıyor. Vazgeçmek için balona dokun.");
+            el.postDelayed(arama, 4000);
+            return;
+        }
+        if (!sade.equals(soylenen) || ekli && !sade.contains(" ")) cevap("Rehberde " + sade + " diye birini bulamadım.");
+        else webAra(soylenen);
+    }
+
+    /** Tam ad eşleşmesi varsa yalnızca onlar, yoksa bir kelimesi bu adla başlayanlar. */
+    private Map<String, String[]> rehber(String ad) {
+        Map<String, String[]> tam = new LinkedHashMap<>(), kismi = new LinkedHashMap<>();
+        Map<String, Integer> puanlar = new HashMap<>();
+        if (ad.length() < 2) return tam;
+        String[] sutun = {ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY};
+        try (Cursor c = ctx.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, sutun, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                String isim = c.getString(1), no = c.getString(2);
+                if (isim == null || no == null) continue;
+                boolean esit = Komut.sade(isim).equals(ad), icinde = false;
+                String[] kelime = isim.trim().split("\\s+");
+                for (int i = 0; i < kelime.length && !icinde; i++) {
+                    String birikim = "";
+                    for (int j = i; j < kelime.length && !icinde; j++) icinde = (birikim += Komut.sade(kelime[j])).equals(ad);
+                }
+                if (!esit && !icinde) continue;
+                String id = c.getString(0);
+                int puan = c.getInt(4) != 0 ? 2 : c.getInt(3) == ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE ? 1 : 0;
+                Integer eski = puanlar.get(id);
+                if (eski != null && eski >= puan) continue;
+                puanlar.put(id, puan);
+                (esit ? tam : kismi).put(id, new String[]{isim, no});
+            }
+        } catch (RuntimeException hata) {
+            return new LinkedHashMap<>();
+        }
+        return tam.isEmpty() ? kismi : tam;
+    }
+
+    private void webAra(String metin) {
+        if (ac(new Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", metin))) agiz.soyle("Arıyorum: " + metin, false);
+        else cevap("Arama yapacak uygulama bulamadım.");
     }
 
     // İNTERNETTEN ÜCRETSİZ BİLGİ

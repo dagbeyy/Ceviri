@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /** Söylenen cümleyi telefonda yapılacak bir işe çevirir. Hiçbirine uymazsa SORU olur. */
 final class Komut {
-    enum Tur { SAAT, TARIH, PIL, SAYAC, SAYAC_EKSIK, ALARM, ALARM_EKSIK, ALARMLAR, FENER_AC, FENER_KAPAT, NOT_AL, NOT_OKU, NOT_SIL, UYGULAMA, ARA, HESAP, HAVA, BILGI, SES, MUZIK, SORU }
+    enum Tur { SAAT, TARIH, PIL, SAYAC, SAYAC_EKSIK, ALARM, ALARM_EKSIK, ALARMLAR, FENER_AC, FENER_KAPAT, NOT_AL, NOT_OKU, NOT_SIL, HATIRLAT, HATIRLATMALAR, HATIRLATMA_SIL, UYGULAMA, ARA, KISI, HESAP, HAVA, BILGI, SES, MUZIK, SORU }
 
     private static final Locale TR = new Locale("tr", "TR");
     private static final String[] BIRLER = {"sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"};
@@ -15,7 +15,7 @@ final class Komut {
     private static final Pattern VAKIT = Pattern.compile("(?<!\\d)(\\d{1,2})(?:[:. ](\\d{2}))?( buçu[kğ])?(?!\\d)");
     private static final Pattern GECE = Pattern.compile("(\\d{1,2})(?:'?y?[ıiuü])? (çeyrek|\\d{1,2}) geç");
     private static final Pattern KALA = Pattern.compile("(\\d{1,2})(?:'?y?[ae])? (çeyrek|\\d{1,2}) (?:kala|var)");
-    private static final Pattern NAZIK = Pattern.compile("(kur|aç|kapat|sil|oku|ara|yak|söndür|başlat|ayarla|göster|uyandır|hatırlat|durdur|duraklat|kıs|yükselt|azalt|arttır|artır|çal|geç)"
+    private static final Pattern NAZIK = Pattern.compile("(kur|aç|kapat|sil|oku|ara|yak|söndür|başlat|ayarla|göster|uyandır|hatırlat|durdur|duraklat|kıs|yükselt|azalt|arttır|artır|çal|geç|ekle)"
             + "(?:(?:[aeıiuü]?r|y?[ae]bilir) ?m[ıiuü]s[ıiuü]n|s[ae]n[ae]|[ıiuü]n)$");
 
     final Tur tur;
@@ -37,12 +37,21 @@ final class Komut {
 
     static Komut coz(String ham) {
         String asil = ham.trim().replaceAll("[?!.,]+$", "")
-                .replaceFirst("(?iu)^(?:(?:hey|kurt|lütfen|bana|benim için|hadi|şimdi)[ ,]+)+", "")
+                .replaceFirst("(?iu)^(?:(?:hey|kurt(?! (?:resm|resim|video|foto|köpe|belgesel|nedir|kim))|lütfen|bana|benim için|hadi|şimdi)[ ,]+)+", "")
                 .replaceFirst("(?iu)(?:[ ,]+(?:lütfen|hadi|tamam mı|olur mu))+$", "");
         String kucuk = NAZIK.matcher(asil.toLowerCase(TR).replaceAll("\\s+", " ")).replaceFirst("$1");
         boolean soruMu = kucuk.matches(".*(nasıl|neden|niye|nedir|ne demek).*");
-        boolean alarm = !soruMu && kucuk.matches(".*(alarm|uyandır|hatırlat).*");
+        boolean alarm = !soruMu && kucuk.matches(".*(alarm|uyandır).*");
         boolean sayac = !soruMu && kucuk.matches(".*(sayaç|sayac|zamanlayıcı|geri sayım|süre tut|kronometre).*");
+        boolean hat = !soruMu && kucuk.contains("hatırlat");
+        if (hat) {
+            kucuk = kucuk.replaceAll("dörd[eü]", "dört").replaceAll("(?<=^| )(on|yirmi|otuz|kırk|elli|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz)(?:[dt][ae]|y?[ae])(?= |$)", "$1 de")
+                    .replaceAll("(?<=^| )(on|yirmi|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz)y?[ıiuü](?= (?:çeyrek|on|beş|yirmi|\\d+) geç)", "$1");
+            if (kucuk.matches("(bütün |tüm )?hatırlat(ma|ıcı)(lar|ları|larım|larımı) (sil|temizle|iptal et)")) return yap(Tur.HATIRLATMA_SIL, "hepsi");
+            if (kucuk.matches("(son )?hatırlat(ma|ıcı)y[ıi] (sil|iptal et)")) return yap(Tur.HATIRLATMA_SIL, "son");
+            if (kucuk.matches("hatırlat(ma|ıcı)(lar|ları|larım|larımı)( oku| göster| neler| ne)?")) return yap(Tur.HATIRLATMALAR, "");
+            return yap(Tur.HATIRLAT, sayilar(kucuk));
+        }
         if (alarm)   // "yediye alarm kur" -> "yedi alarm kur"
             kucuk = kucuk.replaceAll("dörd[eü]", "dört").replaceAll("(?<=^| )(on|yirmi|otuz|kırk|elli|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz)(y?[aeıiuü]|[dt][ae])(?= |$)", "$1");
         String s = sayilar(kucuk);
@@ -70,12 +79,12 @@ final class Komut {
             if (s.matches(".*\\byarım saat.*")) sn += 1800;
             // "10 dakika sonra uyandır" da sayaçtır
             if (sn > 0 && sn <= 86400 && (sayac || s.contains("sonra") || !s.matches(".*\\d saat.*")))
-                return new Komut(Tur.SAYAC, etiket(s, asil), 0, 0, sn);
+                return new Komut(Tur.SAYAC, "", 0, 0, sn);
             if (sayac && !alarm) return yap(Tur.SAYAC_EKSIK, "");
-            Komut k = vakit(s, asil);
+            Komut k = vakit(s);
             if (k != null) return k;
             if (s.matches(".*(alarmlar|göster|\\baç$|var mı|hangi).*")) return yap(Tur.ALARMLAR, "");
-            if (!s.contains("hatırlat")) return yap(Tur.ALARM_EKSIK, "");
+            return yap(Tur.ALARM_EKSIK, "");
         }
 
         if (s.matches("sesi (aç|yükselt|arttır|artır)|ses(i)? biraz (aç|yükselt)")) return yap(Tur.SES, "+");
@@ -98,8 +107,10 @@ final class Komut {
         if (bilgi.matches() && !bilgi.group(1).toLowerCase(TR).matches("sen|ben|bu|o|şu|adın|.*\\b(benim|senin|en)\\b.*"))
             return yap(Tur.BILGI, bilgi.group(1));
 
-        Matcher ara = Pattern.compile("(?:google'?da |internette )(.+?)(?: ara| arat)").matcher(s);
+        Matcher ara = Pattern.compile("(?:google['’]?d[ae]n? |internett?en? |internette )(.+?)(?: diye)?(?: ara| arat)").matcher(s);
         if (ara.matches()) return yap(Tur.ARA, ara.group(1));
+        Matcher kisi = Pattern.compile("(?iu)(.{2,60}?)(?: diye)?(?: telefonla)? (?:ara|arar mısın|arasana|arayabilir misin)").matcher(asil);
+        if (kisi.matches()) return yap(Tur.KISI, kisi.group(1));
         Matcher ac = Pattern.compile("(.{2,30}?)(?: uygulamasını|'?[yn]?[ıiuü])? aç").matcher(s);
         if (ac.matches()) return yap(Tur.UYGULAMA, ac.group(1));
         return yap(Tur.SORU, ham.trim());
@@ -138,11 +149,7 @@ final class Komut {
         return f.format(d);
     }
 
-    private static String etiket(String s, String asil) {
-        return s.contains("hatırlat") ? asil : "";
-    }
-
-    private static Komut vakit(String s, String asil) {
+    private static Komut vakit(String s) {
         int sa, dk;
         Matcher g = GECE.matcher(s), k = KALA.matcher(s), v = VAKIT.matcher(s);
         if (g.find()) {
@@ -162,7 +169,7 @@ final class Komut {
         else if (sa >= 8 && sa < 12 && s.contains("gece")) sa += 12;
         else if (sa == 12 && s.contains("gece")) sa = 0;
         if (sa > 23 || dk < 0 || dk > 59) return null;
-        Komut c = new Komut(Tur.ALARM, etiket(s, asil), sa, dk, 0);
+        Komut c = new Komut(Tur.ALARM, "", sa, dk, 0);
         c.gunVar = s.matches(".*(yarın|pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|haftaya|her gün|hafta içi|hafta sonu).*");
         return c;
     }

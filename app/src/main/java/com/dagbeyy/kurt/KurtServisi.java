@@ -38,7 +38,7 @@ import java.util.Random;
 
 /** Kurdu diğer uygulamaların üstünde tutar. Ekranı okumaz; internete yalnızca Asistan bir soru için çıkar. */
 public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici {
-    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU";
+    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU", HATIRLAT = "com.dagbeyy.kurt.HATIRLAT";
     static final int EN_KUCUK = 48, EN_BUYUK = 128, NORMAL_BOY = 76;
     static volatile boolean calisiyor;
 
@@ -96,6 +96,11 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         if (kurt == null) goster();
         else if (AYAR.equals(is)) boyutla();
         else if (SORU.equals(is)) duyuldu(istek.getStringExtra("soru"), istek.getStringExtra("hata"));
+        else if (HATIRLAT.equals(is)) {
+            kayit.edit().putLong("uyandi", System.currentTimeMillis()).apply();
+            durumuYenile();
+            asistan.cevap(istek.getStringExtra("metin"));
+        }
         return START_STICKY;
     }
 

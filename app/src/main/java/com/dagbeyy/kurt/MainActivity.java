@@ -23,6 +23,8 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.List;
+
 /** Tek ekran: izni ver, kurdu çağır, boyunu ayarla. */
 public final class MainActivity extends Activity {
     private static final int ZEMIN = 0xFFFFC94D, YAZI = 0xFF1B2433;
@@ -30,6 +32,8 @@ public final class MainActivity extends Activity {
     private SharedPreferences kayit;
     private Button dugme;
     private TextView durum;
+    private Button izinDugmesi;
+    private LinearLayout hatirlatmalar;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -103,9 +107,17 @@ public final class MainActivity extends Activity {
 
         sutun.addView(yazi("Dokun: sev, acıktıysa besle\nÇift dokun: sesle sor\nBasılı tut: Claude'u aç\nSürükle: yerini değiştir", 16), genis(20));
         sutun.addView(yazi("Şunları kendi yapar: \"saat kaç\", \"10 dakika sayaç kur\", \"7 buçuğa alarm kur\", \"feneri aç\", "
-                + "\"YouTube'u aç\", \"pil kaç\", \"not al süt alınacak\", \"notlarımı oku\", \"Ankara'da hava nasıl\", \"12 çarpı 8 kaç\", \"Atatürk kimdir\", \"sesi kıs\", \"müziği durdur\". Gerisini Claude'a götürür.", 16), genis(16));
+                + "\"yarın 9'da faturayı hatırlat\", \"hatırlatmalarım\", \"annemi ara\", \"internette kurt resmi ara\", \"YouTube'u aç\", \"pil kaç\", \"not al süt alınacak\", \"notlarımı oku\", \"Ankara'da hava nasıl\", \"12 çarpı 8 kaç\", \"Atatürk kimdir\", \"sesi kıs\", \"müziği durdur\". Gerisini Claude'a götürür.", 16), genis(16));
+        izinDugmesi = new Button(this);
+        izinDugmesi.setAllCaps(false);
+        izinDugmesi.setText("Rehberden arama izni ver");
+        izinDugmesi.setOnClickListener(v -> aramaIzni());
+        sutun.addView(izinDugmesi, genis(12));
+        hatirlatmalar = new LinearLayout(this);
+        hatirlatmalar.setOrientation(LinearLayout.VERTICAL);
+        sutun.addView(hatirlatmalar, genis(20));
         anahtarAlani(sutun);
-        sutun.addView(yazi("Kurt ekranını okuyamaz. Mikrofonu yalnızca çift dokununca, telefonun kendi ses tanıma penceresi açar. Hava için Open-Meteo'ya, bilgi için Vikipedi'ye bağlanır.", 14), genis(16));
+        sutun.addView(yazi("Kurt ekranını okuyamaz. Mikrofonu yalnızca çift dokununca, telefonun kendi ses tanıma penceresi açar. Hava için Open-Meteo'ya, bilgi için Vikipedi'ye bağlanır. Rehberin, notların ve hatırlatmaların telefondan çıkmaz.", 14), genis(16));
 
         ScrollView kaydir = new ScrollView(this);
         kaydir.setFillViewport(true);
@@ -113,6 +125,54 @@ public final class MainActivity extends Activity {
         kaydir.setFitsSystemWindows(true);
         kaydir.addView(sutun);
         setContentView(kaydir);
+        if (b == null && getIntent().getBooleanExtra("izin", false)) aramaIzni();
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getBooleanExtra("izin", false)) aramaIzni();
+    }
+
+    private boolean izinli(String izin) {
+        return checkSelfPermission(izin) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void aramaIzni() {
+        requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE}, 2);
+    }
+
+    @Override public void onRequestPermissionsResult(int istek, String[] izinler, int[] sonuc) {
+        super.onRequestPermissionsResult(istek, izinler, sonuc);
+        // İki kez reddedildiyse Android artık sormaz: ayar sayfasını aç.
+        if (istek == 2 && sonuc.length > 0 && !izinli(Manifest.permission.READ_CONTACTS)
+                && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) && kayit.getBoolean("sorduk", false))
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        if (istek == 2 && sonuc.length > 0) kayit.edit().putBoolean("sorduk", true).apply();
+        listele();
+    }
+
+    private void listele() {
+        izinDugmesi.setVisibility(izinli(Manifest.permission.READ_CONTACTS) && izinli(Manifest.permission.CALL_PHONE) ? View.GONE : View.VISIBLE);
+        hatirlatmalar.removeAllViews();
+        List<Hatirlaticilar.Oge> l = Hatirlaticilar.liste(this);
+        TextView b = yazi(l.isEmpty() ? "Hatırlatma yok" : "Hatırlatmalar", 18);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        hatirlatmalar.addView(b);
+        for (Hatirlaticilar.Oge o : l) {
+            LinearLayout satir = new LinearLayout(this);
+            satir.setGravity(Gravity.CENTER_VERTICAL);
+            satir.addView(yazi(o.metin + "\n" + Hatirlaticilar.ne(o.zaman, o.herGun), 16), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            Button sil = new Button(this);
+            sil.setAllCaps(false);
+            sil.setText("Sil");
+            sil.setContentDescription("Sil: " + o.metin);
+            sil.setOnClickListener(v -> {
+                Hatirlaticilar.sil(this, o.no);
+                listele();
+            });
+            satir.addView(sil);
+            hatirlatmalar.addView(satir, genis(8));
+        }
     }
 
     /** İsteğe bağlı: anahtar varsa cevap kurdun balonunda çıkar. Yalnızca bu telefonda durur. */
@@ -158,6 +218,7 @@ public final class MainActivity extends Activity {
             if (Settings.canDrawOverlays(this)) cagir();
         }
         yenile(KurtServisi.calisiyor);
+        listele();
     }
 
     private void yenile(boolean calisiyor) {
