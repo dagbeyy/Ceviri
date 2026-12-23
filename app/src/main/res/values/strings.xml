@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Kurt</string>
+    <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#1B2433</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FFC94D</item>
+        <item name="android:windowBackground">@color/zemin</item>
+    </style>
+    <color name="zemin">#FFC94D</color>
+</resources>

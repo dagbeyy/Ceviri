@@ -1,0 +1,46 @@
+name: Kurt APK derle
+
+on:
+  push:
+    branches: [kurt]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: İmza anahtarını hazırla
+        env:
+          IMZA_ANAHTARI: ${{ secrets.IMZA_ANAHTARI }}
+        run: |
+          if [ -n "$IMZA_ANAHTARI" ]; then
+            echo "$IMZA_ANAHTARI" | base64 -d > "$RUNNER_TEMP/imza.jks"
+            echo "IMZA_DOSYASI=$RUNNER_TEMP/imza.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::IMZA_ANAHTARI sırrı yok; her derleme farklı imzalanır."
+          fi
+      - name: APK derle
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -PsurumNo=${{ github.run_number }}
+          cp app/build/outputs/apk/debug/app-debug.apk Kurt.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kurt-apk
+          path: Kurt.apk
+      # --latest=false önemli: Ekran Çevirmen güncellemesini "latest" sürümden arar, onu bozma.
+      - name: İndirme sayfasına koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete kurt-apk --cleanup-tag --yes || true
+          gh release create kurt-apk Kurt.apk --title "Kurt" --notes "Kurmak için Kurt.apk dosyasına dokun." --target "${{ github.sha }}" --latest=false
