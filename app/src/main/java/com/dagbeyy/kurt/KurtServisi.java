@@ -1,5 +1,6 @@
 package com.dagbeyy.kurt;
 
+import android.Manifest;
 import android.animation.ValueAnimator;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -8,10 +9,12 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
@@ -24,7 +27,9 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.service.quicksettings.TileService;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -38,9 +43,10 @@ import java.util.Random;
 
 /** Kurdu diğer uygulamaların üstünde tutar. Ekranı okumaz; internete yalnızca Asistan bir soru için çıkar. */
 public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici {
-    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU", HATIRLAT = "com.dagbeyy.kurt.HATIRLAT", YAPTIM = "com.dagbeyy.kurt.YAPTIM";
+    static final String DUR = "com.dagbeyy.kurt.DUR", AYAR = "com.dagbeyy.kurt.AYAR", SORU = "com.dagbeyy.kurt.SORU", HATIRLAT = "com.dagbeyy.kurt.HATIRLAT", YAPTIM = "com.dagbeyy.kurt.YAPTIM", DINLE = "com.dagbeyy.kurt.DINLE";
     static final int EN_KUCUK = 48, EN_BUYUK = 128, NORMAL_BOY = 76;
-    static volatile boolean calisiyor;
+    /** calisiyor: kurt ekranda. ayakta: servis açık. dinliyor: "Hey Barkan" bekleniyor. */
+    static volatile boolean calisiyor, ayakta, dinliyor;
 
     private static final String KANAL = "kurt";
     private static final long OGUN = 4 * 60 * 60 * 1000L;   // bir öğün 4 saat tok tutar
@@ -59,6 +65,13 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     private WindowManager.LayoutParams balonYeri;
     private ValueAnimator kayma;
     private Asistan asistan;
+    private Dinleyen dinleyen;
+    private boolean onde, mikrofonda, ekranAcik, sesPenceresi;
+    private long sonSeslenme;
+    private final Runnable sesBitti = () -> {
+        sesPenceresi = false;
+        dinlemeyiYurut();
+    };
 
     private final Runnable balonuKapat = this::balonuKaldir;
     private final Runnable dakika = new Runnable() {
@@ -83,18 +96,33 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         super.onCreate();
         pencere = getSystemService(WindowManager.class);
         kayit = getSharedPreferences("kurt", MODE_PRIVATE);
+        ekranAcik = getSystemService(PowerManager.class).isInteractive();
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        registerReceiver(ekran, f);
+        ayakta = true;
+    }
+
+    /** Kurdu çağırır, gönderir ya da ona iş verir. Servis çalışıyorsa startService yeter. */
+    static void iste(Context c, Intent i) {
+        if (ayakta) c.startService(i);
+        else c.startForegroundService(i);
+    }
+
+    private boolean dinlemeIstendi() {
+        return kayit.getBoolean("dinle", false) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
     @Override public int onStartCommand(Intent istek, int bayrak, int no) {
-        onePlanaGec();
         String is = istek == null ? null : istek.getAction();
-        if (DUR.equals(is) || !Settings.canDrawOverlays(this)) {
-            kayit.edit().putBoolean("acik", false).apply();
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        if (kurt == null) goster();
-        else if (AYAR.equals(is)) boyutla();
+        boolean izinVar = Settings.canDrawOverlays(this);
+        if (DUR.equals(is)) kayit.edit().putBoolean("acik", false).apply();
+        if (!onePlanaGec(izinVar && dinlemeIstendi())) return START_NOT_STICKY;
+        if (DUR.equals(is) || !izinVar) gizle();
+        else if (kurt == null) {
+            // Kendi kendine yeniden başladıysa (istek yok) yalnızca ekrandayken kapanan kurt geri gelir.
+            if (istek == null ? kayit.getBoolean("acik", false) : is == null) goster("Merhaba! Buradayım.");
+        } else if (AYAR.equals(is)) boyutla();
         else if (SORU.equals(is)) duyuldu(istek.getStringExtra("soru"), istek.getStringExtra("hata"));
         else if (YAPTIM.equals(is)) {
             String soz = istek.getStringExtra("soz");
@@ -106,29 +134,121 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
             durumuYenile();
             asistan.cevap(istek.getStringExtra("metin"));
         }
+        dinlemeyiYurut();
+        if (kurt == null && !mikrofonda) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        bildirimiYenile();
         return START_STICKY;
     }
 
-    private void onePlanaGec() {
+    private Notification bildirim() {
         NotificationManager yonetici = getSystemService(NotificationManager.class);
         NotificationChannel kanal = new NotificationChannel(KANAL, "Kurt ekranda", NotificationManager.IMPORTANCE_LOW);
         kanal.setShowBadge(false);
         yonetici.createNotificationChannel(kanal);
         PendingIntent ac = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent dur = PendingIntent.getService(this, 1, new Intent(this, KurtServisi.class).setAction(DUR), PendingIntent.FLAG_IMMUTABLE);
-        Notification bildirim = new Notification.Builder(this, KANAL)
+        Notification.Builder b = new Notification.Builder(this, KANAL)
                 .setSmallIcon(R.drawable.ic_bildirim)
-                .setContentTitle("Kurt ekranda")
-                .setContentText("Ayarlar için dokun")
+                .setContentTitle(kurt != null || !mikrofonda ? "Kurt ekranda" : "Kurt seni bekliyor")
+                .setContentText(mikrofonda ? "\"Hey Barkan\" sözünü dinliyor" : "Ayarlar için dokun")
                 .setContentIntent(ac)
-                .setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Kurdu gönder", dur).build())
-                .build();
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, bildirim, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else startForeground(1, bildirim);
+                .setOngoing(true);
+        if (kurt != null) {
+            PendingIntent dur = PendingIntent.getService(this, 1, new Intent(this, KurtServisi.class).setAction(DUR), PendingIntent.FLAG_IMMUTABLE);
+            b.addAction(new Notification.Action.Builder(null, "Kurdu gönder", dur).build());
+        } else {
+            PendingIntent gel = PendingIntent.getService(this, 2, new Intent(this, KurtServisi.class), PendingIntent.FLAG_IMMUTABLE);
+            b.addAction(new Notification.Action.Builder(null, "Kurdu çağır", gel).build());
+        }
+        return b.build();
     }
 
-    private void goster() {
+    private void bildirimiYenile() {
+        getSystemService(NotificationManager.class).notify(1, bildirim());
+        TileService.requestListeningState(this, new ComponentName(this, KurtKaresi.class));
+    }
+
+    /** Mikrofon türü yalnızca gerektiğinde ve bir kez istenir: Android bunu ancak uygulama öndeyken verir. */
+    private boolean onePlanaGec(boolean mik) {
+        if (onde && mik == mikrofonda) return true;
+        boolean eski = mikrofonda;
+        try {
+            mikrofonda = mik;
+            basla(mik);
+        } catch (RuntimeException izinYok) {
+            mikrofonda = false;
+            if (onde && !eski) return true;
+            try {
+                basla(false);
+            } catch (RuntimeException hicOlmadi) {
+                stopSelf();
+                return false;
+            }
+        }
+        onde = true;
+        return true;
+    }
+
+    private void basla(boolean mik) {
+        if (Build.VERSION.SDK_INT >= 34)
+            startForeground(1, bildirim(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE | (mik ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0));
+        else startForeground(1, bildirim());
+    }
+
+    // HEY BARKAN
+
+    private void dinlemeyiYurut() {
+        boolean yurusun = mikrofonda && ekranAcik && !sesPenceresi;
+        if (dinleyen == null && yurusun) {
+            dinleyen = new Dinleyen(this, new Dinleyen.Duyan() {
+                @Override public void duydu() { seslendi(); }
+                @Override public void bozuldu() {
+                    kayit.edit().putBoolean("dinle", false).apply();
+                    if (kurt != null) soyle("Bu telefonda seni dinleyemiyorum.");
+                    if (ayakta) startService(new Intent(KurtServisi.this, KurtServisi.class).setAction(DINLE));
+                }
+            });
+        }
+        if (dinleyen != null) {
+            if (mikrofonda) dinleyen.ayarla(yurusun);
+            else {
+                dinleyen.kapat();
+                dinleyen = null;
+            }
+        }
+        dinliyor = mikrofonda;
+    }
+
+    private void seslendi() {
+        long simdi = SystemClock.elapsedRealtime();
+        if (!ayakta || !mikrofonda || sesPenceresi || simdi - sonSeslenme < 3000) return;
+        sonSeslenme = simdi;
+        kayit.edit().putLong("uyandi", System.currentTimeMillis()).apply();
+        if (kurt == null) {
+            goster("Geldim! Komut için çift dokun.");
+            bildirimiYenile();
+        } else {
+            ciftDokunuldu();   // zaten ekrandaysa dinlemeye geçer
+        }
+    }
+
+    private void gizle() {
+        el.removeCallbacksAndMessages(null);
+        sesPenceresi = false;
+        if (kayma != null) kayma.cancel();
+        balonuKaldir();
+        if (kurt != null) {
+            pencere.removeView(kurt);
+            kurt = null;
+        }
+        if (asistan != null) asistan.kapat();
+        asistan = null;
+        calisiyor = false;
+    }
+
+    private void goster(String selam) {
         int b = boy();
         Point e = ekranBoyu();
         yer = param(b, b);
@@ -140,7 +260,6 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
             pencere.addView(kurt, yer);
         } catch (RuntimeException hata) {   // izin tam o anda geri alınmış olabilir
             kurt = null;
-            stopSelf();
             return;
         }
         calisiyor = true;
@@ -150,11 +269,8 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         });
         kayit.edit().putBoolean("acik", true).apply();
         if (!kayit.contains("yemek")) kayit.edit().putLong("yemek", System.currentTimeMillis()).apply();
-        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        f.addAction(Intent.ACTION_SCREEN_ON);
-        registerReceiver(ekran, f);
         ekranDegisti(getSystemService(PowerManager.class).isInteractive());
-        el.postDelayed(() -> soyle(uykuda() ? "Zzz… hoş buldum…" : "Merhaba! Buradayım."), 500);
+        el.postDelayed(() -> soyle(uykuda() ? "Zzz… hoş buldum…" : selam), 500);
     }
 
     private WindowManager.LayoutParams param(int en, int boy) {
@@ -202,6 +318,8 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     }
 
     private void ekranDegisti(boolean acik) {
+        ekranAcik = acik;
+        dinlemeyiYurut();
         if (kurt == null) return;
         el.removeCallbacks(dakika);
         el.removeCallbacks(laf);
@@ -255,10 +373,16 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
         durumuYenile();
         asistan.sus();
         balonuKaldir();
+        sesPenceresi = true;   // mikrofonu ses tanıma penceresine bırak
+        dinlemeyiYurut();
+        el.removeCallbacks(sesBitti);
+        el.postDelayed(sesBitti, 25_000);
         startActivity(new Intent(this, SesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
     }
 
     private void duyuldu(String soru, String hata) {
+        el.removeCallbacks(sesBitti);
+        sesBitti.run();
         if (soru != null && !soru.trim().isEmpty()) {
             asistan.sor(soru);
             kazan(Seviye.KOMUT, 6000);
@@ -393,16 +517,13 @@ public final class KurtServisi extends Service implements KurtGorunumu.Dinleyici
     }
 
     @Override public void onDestroy() {
-        el.removeCallbacksAndMessages(null);
-        if (kayma != null) kayma.cancel();
-        if (balon != null) balonuKaldir();
-        if (kurt != null) {
-            unregisterReceiver(ekran);
-            pencere.removeView(kurt);
-            kurt = null;
-        }
-        if (asistan != null) asistan.kapat();
-        calisiyor = false;
+        ayakta = false;
+        gizle();
+        if (dinleyen != null) dinleyen.kapat();
+        dinleyen = null;
+        dinliyor = false;
+        unregisterReceiver(ekran);
+        TileService.requestListeningState(this, new ComponentName(this, KurtKaresi.class));
         super.onDestroy();
     }
 

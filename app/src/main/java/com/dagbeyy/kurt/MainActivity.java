@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private Button dugme;
     private TextView durum;
     private Button izinDugmesi;
+    private Switch seslen;
     private View resim;
     private LinearLayout dolap;
     private LinearLayout hatirlatmalar;
@@ -116,6 +117,16 @@ public final class MainActivity extends Activity {
         });
         sutun.addView(cubuk, genis(8));
 
+        seslen = new Switch(this);
+        seslen.setText("\"Hey Barkan\" deyince gelsin");
+        seslen.setTextColor(YAZI);
+        seslen.setTextSize(16);
+        seslen.setMinHeight(dp(48));
+        seslen.setOnClickListener(v -> dinlemeyiSec(seslen.isChecked()));
+        sutun.addView(seslen, genis(20));
+        sutun.addView(yazi("Yalnızca ekran açıkken dinler, sesin telefondan çıkmaz. Yeşil mikrofon işareti görünür, pil biraz daha çok gider. "
+                + "Kurt ekrandaysa aynı söz komut penceresini açar. Telefonu yeniden başlatınca uygulamayı bir kez aç.", 14), genis(2));
+
         Switch konus = new Switch(this);
         konus.setText("Arada kendi kendine konuşsun");
         konus.setTextColor(YAZI);
@@ -146,7 +157,7 @@ public final class MainActivity extends Activity {
         hatirlatmalar.setOrientation(LinearLayout.VERTICAL);
         sutun.addView(hatirlatmalar, genis(20));
         anahtarAlani(sutun);
-        sutun.addView(yazi("Kurt ekranını okuyamaz. Mikrofonu yalnızca çift dokununca, telefonun kendi ses tanıma penceresi açar. Hava için Open-Meteo'ya, bilgi için Vikipedi'ye bağlanır. Rehberin, notların ve hatırlatmaların telefondan çıkmaz.", 14), genis(16));
+        sutun.addView(yazi("Kurt ekranını okuyamaz. Komutları telefonun kendi ses tanıma penceresi yazıya çevirir. Hava için Open-Meteo'ya, bilgi için Vikipedi'ye bağlanır. Rehberin, notların ve hatırlatmaların telefondan çıkmaz.", 14), genis(16));
 
         ScrollView kaydir = new ScrollView(this);
         kaydir.setFillViewport(true);
@@ -205,12 +216,33 @@ public final class MainActivity extends Activity {
         return checkSelfPermission(izin) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private void dinlemeyiSec(boolean acik) {
+        if (acik && !Settings.canDrawOverlays(this)) {
+            seslen.setChecked(false);
+            bas();   // önce ekran üstü izni
+            return;
+        }
+        if (acik && !izinli(Manifest.permission.RECORD_AUDIO)) {
+            seslen.setChecked(false);
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
+            return;
+        }
+        kayit.edit().putBoolean("dinle", acik).apply();
+        seslen.setChecked(acik);
+        if (acik || KurtServisi.ayakta) KurtServisi.iste(this, istek(KurtServisi.DINLE));
+    }
+
     private void aramaIzni() {
         requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE}, 2);
     }
 
     @Override public void onRequestPermissionsResult(int istek, String[] izinler, int[] sonuc) {
         super.onRequestPermissionsResult(istek, izinler, sonuc);
+        if (istek == 3 && sonuc.length > 0) {
+            if (izinli(Manifest.permission.RECORD_AUDIO)) dinlemeyiSec(true);
+            else if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        }
         // İki kez reddedildiyse Android artık sormaz: ayar sayfasını aç.
         if (istek == 2 && sonuc.length > 0 && !izinli(Manifest.permission.READ_CONTACTS)
                 && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) && kayit.getBoolean("sorduk", false))
@@ -289,6 +321,9 @@ public final class MainActivity extends Activity {
         }
         yenile(KurtServisi.calisiyor);
         listele();
+        boolean dinle = kayit.getBoolean("dinle", false) && izinli(Manifest.permission.RECORD_AUDIO) && Settings.canDrawOverlays(this);
+        seslen.setChecked(dinle);
+        if (dinle && !KurtServisi.dinliyor) KurtServisi.iste(this, istek(KurtServisi.DINLE));   // yeniden başlatma sonrası
     }
 
     private void yenile(boolean calisiyor) {
@@ -302,8 +337,7 @@ public final class MainActivity extends Activity {
             kayit.edit().putBoolean("bekliyor", true).apply();
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
         } else if (KurtServisi.calisiyor) {
-            stopService(istek(null));
-            kayit.edit().putBoolean("acik", false).apply();
+            startService(istek(KurtServisi.DUR));
             yenile(false);
         } else {
             cagir();
@@ -314,7 +348,7 @@ public final class MainActivity extends Activity {
     private void cagir() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-        startForegroundService(istek(null));
+        KurtServisi.iste(this, istek(null));
         dugme.postDelayed(() -> yenile(KurtServisi.calisiyor), 600);
     }
 

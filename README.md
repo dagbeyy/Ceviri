@@ -7,6 +7,7 @@ Ekranın kenarında, diğer uygulamaların üstünde duran küçük bir kurt (An
 - Hatırlatmaları kendi tutar (`Hatirlaticilar.java`), telefon yeniden açılınca yeniden kurar. "Annemi ara" deyince rehberden bulup arar.
 - Besledikçe, sevdikçe, komut verdikçe ve hatırlatmalara "Yaptım" dedikçe deneyim kazanır; seviye atladıkça eşya açılır (`Seviye.java`).
 - Bildirim panelindeki Kurt düğmesi kurdu çağırır ya da gönderir (`KurtKaresi.java`).
+- "Hey Barkan" deyince gelir (isteğe bağlı): sherpa-onnx ile telefonda, internetsiz ve yalnızca ekran açıkken dinler (`Dinleyen.java`).
 - Hava durumu Open-Meteo'dan, "kimdir / nedir" cevapları Vikipedi'den gelir.
 - Diğer sorular Claude uygulamasına taşınır. İsteğe bağlı API anahtarı girilirse cevap balonda çıkar; anahtar yalnızca telefonda durur.
 - 4 saatte bir acıkır, 23.00 ile 07.00 arasında uyur. Ekran kapanınca durur. Ekranı okumaz.

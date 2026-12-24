@@ -16,12 +16,11 @@ public final class KurtKaresi extends TileService {
 
     @Override public void onClick() {
         if (KurtServisi.calisiyor) {
-            stopService(new Intent(this, KurtServisi.class));
-            getSharedPreferences("kurt", MODE_PRIVATE).edit().putBoolean("acik", false).apply();
+            startService(new Intent(this, KurtServisi.class).setAction(KurtServisi.DUR));
             goster(false);
         } else if (Settings.canDrawOverlays(this)) {
             try {
-                startForegroundService(new Intent(this, KurtServisi.class));
+                KurtServisi.iste(this, new Intent(this, KurtServisi.class));
                 goster(true);
             } catch (IllegalStateException arkaplanda) {   // Android izin vermediyse uygulama üzerinden çağır
                 uygulamayiAc();
